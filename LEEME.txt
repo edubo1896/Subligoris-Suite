@@ -1,0 +1,12 @@
+SUBLIGORIS | COTIZADOR 3D V1
+
+PRUEBA LOCAL: abre index.html en un navegador. El cálculo no requiere internet.
+En Android, algunos gestores de archivos abren HTML en un visor limitado. En ese caso usa la versión publicada. El almacenamiento y la copia de texto pueden estar limitados en archivos locales.
+
+PUBLICACIÓN: crea un repositorio de GitHub, sube los archivos de esta carpeta a la raíz (no el ZIP), activa Pages en Settings > Pages, selecciona Deploy from a branch, main y / (root). Abre la URL que indique GitHub. En Chrome Android, abre el menú y elige Instalar aplicación o Agregar a pantalla de inicio si está disponible. La PWA requiere HTTPS y una primera carga exitosa para uso offline. Los archivos publicados no son privados por defecto; no incluyas datos de clientes en el código.
+
+CÁLCULO: gramos totales de todas las placas por costo/kg / 1000, más horas totales por electricidad y desgaste, preparación por placa, trabajo por lote, empaque por pieza, extras y modelado. Se añade reserva por fallos. Se divide entre piezas buenas. Precio = costo unitario / (1 - margen), redondeado hacia arriba. No se aplican comisiones ni impuestos automáticamente.
+
+Valores de inicio: PLA 300 MXN/kg; electricidad 0.50/h; desgaste 2/h; reserva 10%; preparación 5/placa. Márgenes iniciales editables: rápido 35%, recomendado 50%, premium 60%, mayoreo 30%; redondeo a 5 MXN. Trabajo, empaque y otros se capturan por pedido. No se asume que el factor de purga es universal.
+
+Datos locales en cada navegador; respaldo JSON exportable. Sin sincronización, sin lectura automática de capturas, sin conexión a Bambu. Ícono provisional, no es el logotipo oficial.
