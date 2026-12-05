@@ -10,11 +10,13 @@ export function saveProduct(data,values,now=new Date().toISOString()){
   const type=data.types.find(t=>t.id===values.typeId);
   if(!type || (!type.active&&(!prior||prior.typeId!==type.id)))throw new Error('Selecciona un tipo de producto activo.');
   const price=assertPrice(values.price);
+  const notes=String(values.notes??'').trim();
+  if(notes.length>1500)throw new Error('Las observaciones no pueden exceder 1500 caracteres.');
   const seasonId=values.seasonId||'';
   const season=data.seasons.find(x=>x.id===seasonId);
   if(seasonId&&(!season||(!season.active&&productSeasonId(prior||{})!==seasonId)))throw new Error('Selecciona una temporada activa o deja el campo vacío.');
   const priceChanged=!prior||prior.price!==price;
-  const product={...(prior||{}),id:prior?.id||uid('prod_'),name,typeId:type.id,cat:type.name,price,
+  const product={...(prior||{}),id:prior?.id||uid('prod_'),name,typeId:type.id,cat:type.name,price,notes,
     seasonId,seasonIds:seasonId?[seasonId]:[],
     gain:priceChanged?splitPrice(price).gain:prior.gain,
     active:prior?prior.active:true,source:prior?.source??false,
