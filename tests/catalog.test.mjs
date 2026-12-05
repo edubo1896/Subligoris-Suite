@@ -4,6 +4,9 @@ import {titleCase} from '../src/domain/text.js';
 import {normalizeData,assertPrice,assertTypeCanDeactivate,productSeasonId} from '../src/domain/catalog.js';
 import {saveProduct,upsertMaster,deactivate,reactivate,setSeasonForProducts} from '../src/application/catalog-service.js';
 import {calculateQuote} from '../src/domain/quote.js';
+import {SUPPLY_ITEMS} from '../src/data/defaults.js';
+import {supplyUnitCost,parseSupplyEntry,normalizeSupplySettings} from '../src/domain/supplies.js';
+import {buildConfiguration,normalizeConfiguration} from '../src/application/configuration-service.js';
 
 const mk=()=>normalizeData({products:[{id:'p1',name:'Producto existente',typeId:'type_1',cat:'Llaveros',price:80,gain:40,active:true,seasonIds:[]} ]});
 
@@ -46,7 +49,7 @@ test('baja lógica de producto mantiene el registro, fecha, motivo e historial',
 });
 test('importación de v0.2 asigna la primera temporada y conserva referencia histórica a las otras',()=>{
  const d=normalizeData({schemaVersion:2, products:[{id:'old1',name:'Navidad',cat:'Decoración',price:100,seasonIds:['season_1','season_2'],history:[]} ]});
- assert.equal(d.schemaVersion,3);assert.equal(productSeasonId(d.products[0]),'season_1');
+ assert.equal(d.schemaVersion,4);assert.equal(productSeasonId(d.products[0]),'season_1');
  assert.deepEqual(d.products[0].seasonIds,['season_1']);
  assert.deepEqual(d.products[0].legacySeasonIds,['season_1','season_2']);
 });
@@ -68,4 +71,55 @@ test('reactivar un registro conserva la baja original en el historial',()=>{
  assert.equal(d.products[0].active,true);
  assert.deepEqual(d.products[0].history.map(e=>e.action),['deactivate','reactivate']);
  assert.equal(d.products[0].deletionReason,'Fuera de temporada');
+});
+
+
+test('observaciones opcionales se guardan, editan y conservan en migración v0.3',()=>{
+ const d=mk();
+ const p=saveProduct(d,{name:'LlAvErO COn baSe',typeId:'type_1',price:80,seasonId:'',notes:' 10 cm de altura\nUsar soportes '});
+ assert.equal(p.notes,'10 cm de altura\nUsar soportes');
+ const updated=saveProduct(d,{id:p.id,name:p.name,typeId:p.typeId,price:80,seasonId:'',notes:'Sin soportes'});
+ assert.equal(updated.notes,'Sin soportes');
+ assert.equal(updated.price,80);
+ const migrated=normalizeData({schemaVersion:3, products:[{id:'old',name:'Figura antigua',cat:'Decoración',price:100,comments:'  Medidas: 10 × 20 cm  '} ]});
+ assert.equal(migrated.products[0].notes,'Medidas: 10 × 20 cm');
+ assert.equal(migrated.products[0].price,100);
+ assert.equal(normalizeData({products:[{name:'Sin notas',cat:'Llaveros',price:50}]}).products[0].notes,'');
+ assert.throws(()=>saveProduct(d,{name:'Figura',typeId:'type_1',price:150,notes:'x'.repeat(1501)}),/1500/);
+});
+
+test('se incluyen exactamente los 13 insumos solicitados',()=>{
+ assert.deepEqual(SUPPLY_ITEMS.map(x=>x.name),['Imanes','Bolsa simple','Bolsa mediana','Bolsa grande','Argolla simple','Argolla de color','Switch','Vela','Caja chica','Caja mediana','Bolsa para playeras','Papel opalina','Papel fotográfico']);
+});
+
+test('costo unitario de insumos y validación de pares de valores',()=>{
+ assert.equal(supplyUnitCost(parseSupplyEntry('189','200','Bolsa grande')),0.945);
+ assert.deepEqual(parseSupplyEntry('','','Imanes'),{packageCost:null,units:null});
+ assert.equal(supplyUnitCost({packageCost:null,units:null}),null);
+ for(const [cost,units] of [['189',''],['','10'],['100','0'],['-1','20'],['100','1.5'],['abc','20']]){
+   assert.throws(()=>parseSupplyEntry(cost,units,'Imanes'));
+ }
+ assert.equal(supplyUnitCost(parseSupplyEntry('0','10','Bolsa simple')),0);
+});
+
+test('configuración conserva ajustes anteriores y permite respaldar insumos',()=>{
+ const legacy=normalizeConfiguration({filament:280,margin:50});
+ assert.equal(legacy.filament,280);
+ assert.equal(legacy.supplies.imanes.packageCost,null);
+ const supplies=Object.fromEntries(SUPPLY_ITEMS.map(x=>[x.id,{packageCost:'',units:''}]));
+ supplies.imanes={packageCost:'120',units:'25'};
+ const numeric=Object.fromEntries(Object.keys(legacy).filter(k=>k!=='supplies').map(key=>[key,String(legacy[key])]));
+ const next=buildConfiguration(numeric,supplies);
+ assert.equal(next.supplies.imanes.packageCost,120);
+ assert.equal(next.supplies.imanes.units,25);
+ assert.equal(supplyUnitCost(normalizeConfiguration(JSON.parse(JSON.stringify(next))).supplies.imanes),4.8);
+ assert.throws(()=>buildConfiguration({...numeric,margin:101},supplies),/margen/i);
+});
+
+test('normalización de insumos ignora registros inválidos o ajenos',()=>{
+ const n=normalizeSupplySettings({imanes:{packageCost:189,units:200},extra:{packageCost:10,units:3},switch:{packageCost:-50,units:0}});
+ assert.equal(Object.keys(n).length,13);
+ assert.equal(n.imanes.units,200);
+ assert.equal(n.switch.packageCost,null);
+ assert.equal(n.switch.units,null);
 });
