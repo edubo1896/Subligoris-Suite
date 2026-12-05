@@ -1,62 +1,64 @@
-# SubliGoris Suite 3D · v0.3
+# SubliGoris Suite 3D · v0.4
 
-Aplicación web para gestionar el catálogo y cotizador 3D. Conserva la estética de la v0.2, incorpora validaciones de negocio y una organización inspirada en **Clean Architecture**. Funciona sin backend y usa `localStorage` por origen del navegador.
+Suite de catálogo y cotizador 3D. Conserva la estética del Catálogo de Precios 3D y organiza el proyecto en capas basadas en **Clean Architecture**. No requiere base de datos y guarda los datos en `localStorage` por origen del navegador.
 
-## Cambios v0.3
+## Mejoras incorporadas en v0.4
 
-- El catálogo solo muestra el número de productos encontrados; se retiraron el promedio de precios, el total de ganancias unitarias y su advertencia, así como los filtros de precio mínimo y máximo.
-- «Limpiar filtros» tiene un estilo gris azulado diferenciado del botón verde azulado «Agregar producto».
-- Precio **obligatorio y mayor a cero** al crear o editar. Los productos importados que ya tenían precio nulo o cero **se conservan como historial**, pero no se pueden guardar de nuevo sin corregir el precio.
-- Temporada **opcional y única** por producto, en lista desplegable, sin selección múltiple. «Temporada» reemplaza «Tipo de temporada».
-- Nombre capitalizado automáticamente al guardar, respetando conectores (de, la, los, con, a, para, etc.) y siglas habituales (3D, iPhone, F1, PS5, LEGO).
-- Una categoría/tipo de producto con **cualquier producto asociado** no se puede dar de baja, aunque ese producto esté inactivo. Es necesario reasignar los productos antes; la validación existe tanto en interfaz como en los casos de uso.
-- La asignación masiva de temporada **sustituye** la anterior y no agrega más de una.
-- Bajas lógicas conservan motivo, fecha e historial; siguen disponibles filtros de inactivos, reactivación, CSV y JSON.
+- Cada producto permite **observaciones/dimensiones opcionales** (hasta 1,500 caracteres). Se guardan al crear o editar y se consultan mediante un **ícono ⓘ** al lado del nombre en el listado. Al pasar el cursor, enfocar con teclado o tocar en el celular, se muestra el texto en un tooltip. El CSV también incluye esta información.
+- La sección **Configuración** incorpora íconos ⓘ explicativos para cada parámetro del cotizador, con unidades de medida, instrucciones y ejemplos.
+- Se añadieron **13 bloques de insumos**: Imanes, Bolsa simple, Bolsa mediana, Bolsa grande, Argolla simple, Argolla de color, Switch, Vela, Caja chica, Caja mediana, Bolsa para playeras, Papel opalina y Papel fotográfico.
+- Cada bloque tiene dos campos: **costo total del paquete** (MXN) y **unidades incluidas** (entero positivo), además de un costo unitario calculado como `costo total / unidades`.
+- Los valores de insumos son opcionales. Para guardar, ambos campos de un insumo deben estar completos o ambos vacíos. El costo del paquete puede ser 0; la cantidad de unidades debe ser positiva si se capturó el paquete.
+- Los insumos se conservan en la configuración guardada y en los respaldos JSON, pero **todavía no se incluyen automáticamente en las cotizaciones** (se integrarán cuando exista selección de insumos por pieza/lote).
+- Se corrigió la comparación del filtro de temporada para que coincida exactamente con la seleccionada.
+- Conserva las reglas previas: precio de venta > 0, temporada opcional única, capitalización de productos, bloqueo de bajas de tipos con productos asociados, bajas lógicas con historial y motivo.
 
-## Arquitectura
+## Estructura por capas
 
 ```text
-index.html                     # entrada web (GitHub Pages)
-assets/styles.css              # estilo común de la suite
-src/main.js                    # punto de entrada
-src/data/seed-products.js      # 140 productos iniciales
-src/data/defaults.js           # tipos y temporadas por defecto, claves
-src/domain/text.js            # capitalización y normalización pura
-src/domain/catalog.js         # entidades, migración y reglas de negocio
-src/domain/quote.js           # algoritmo puro del cotizador
-src/application/catalog-service.js # casos de uso y validaciones
-src/infrastructure/local-storage.js # persistencia local y migración
-src/presentation/app.js       # interfaz y eventos del navegador
-tests/catalog.test.mjs        # pruebas automáticas
-scripts/build-standalone.mjs  # genera un HTML sin archivos externos
+index.html                          # Entrada web para GitHub Pages
+assets/styles.css                   # Diseño compartido de SubliGoris
+src/main.js                         # Bootstrap de presentación
+src/data/defaults.js                # Catálogos por defecto, IDs estables de insumos y claves
+src/data/seed-products.js           # Catálogo inicial de 140 registros
+src/domain/text.js                  # Capitalización y normalización
+src/domain/catalog.js               # Contratos/migración de productos y validaciones
+src/domain/quote.js                 # Cálculo puro del cotizador
+src/domain/supplies.js              # Costo unitario y validación de insumos
+src/application/catalog-service.js  # Casos de uso del catálogo
+src/application/configuration-service.js # Validación y armado de configuración
+src/infrastructure/local-storage.js # Persistencia y migración local
+src/presentation/app.js             # UI, DOM, formularios y eventos
+src/presentation/tooltips.js        # Tooltips de teclado, ratón y toque
+scripts/build-standalone.mjs        # Compilación a HTML portable
+package.json                        # Comandos de desarrollo
+tests/catalog.test.mjs              # Pruebas automatizadas del negocio
 ```
 
-Las dependencias van desde **presentación → aplicación → dominio**. La infraestructura se limita a lectura/escritura y no contiene decisiones de interfaz. El módulo `main.js` enlaza el arranque. Se conserva una copia HTML autosuficiente para usar en Chrome sin levantar un servidor.
+Las dependencias de reglas de negocio no conocen DOM, eventos ni `localStorage`; el acoplamiento al navegador está en presentación e infraestructura. El estado y la migración se organizan para cambiar el almacenamiento por una base de datos después.
 
-## Abrir en GitHub Pages
+## Para abrir la aplicación
 
-1. Descomprimir el ZIP y subir **todo su contenido**, conservando carpetas, a un repositorio.
-2. En GitHub, **Settings → Pages → Deploy from a branch → main → / (root)**.
-3. Abrir la URL de GitHub Pages. Las importaciones ES Modules requieren servidor HTTP(S): el `index.html` modular no está pensado para abrirse directamente como archivo local.
+- **Archivo HTML independiente:** utiliza el archivo `SubliGoris_Suite_3D_v0_4.html` entregado por separado; es el recomendado para abrir directamente en Chrome desde el móvil.
+- **Proyecto modular en GitHub Pages:** descomprime este ZIP en la raíz de tu repositorio y activa GitHub Pages en **Settings → Pages → Deploy from a branch → main / root**.
+- **Desarrollo local:** usa un servidor HTTP, por ejemplo `python -m http.server 8000`, y abre `http://localhost:8000`. El proyecto modular usa ES Modules y no debe abrirse directamente mediante `file://`.
 
-**Para usar en Chrome sin servidor:** abre el archivo independiente `SubliGoris_Suite_3D_v0_3.html`, entregado aparte.
+## Respaldos y migración
 
-## Migración y respaldos
+- Clave v0.4 del catálogo: `sg_suite_3d_04`. Al no encontrarla, la aplicación busca automáticamente v0.3 (`sg_suite_3d_03`), v0.2 (`sg_suite_3d_02`) y v0.1 (`sg_suite_3d_01`), **si están dentro del mismo origen web**.
+- Configuración: sigue usando `sg_suite_costs_01`, con un nuevo objeto `supplies` de identificadores estables; los costos anteriores se preservan.
+- Si la nueva versión se abre desde un archivo local diferente, dominio distinto o navegador distinto, puede no acceder al almacenamiento de la versión previa. **Exporta un respaldo JSON desde la versión antigua e impórtalo en v0.4**.
+- La importación JSON **reemplaza** el catálogo de ese navegador y, cuando el respaldo trae configuración, también la configuración. Genera un respaldo previo para evitar pérdida de datos.
+- Las observaciones anteriores se mantienen si estaban como `notes`, `comments`, `comentarios` u `observaciones`; si no existían, quedan vacías.
+- No se realizan cambios en Google Sheets ni hay sincronización entre dispositivos.
 
-- Nueva clave del catálogo: `sg_suite_3d_03`; configuración cotizador: `sg_suite_costs_01`.
-- Bajo el **mismo origen** del navegador, si todavía no hay datos v0.3, intenta recuperar automáticamente `sg_suite_3d_02` y luego `sg_suite_3d_01`.
-- **Si cambias de URL, navegador o HTML local**, esta migración automática puede no acceder al almacenamiento anterior. Exporta primero **Ajustes → Exportar respaldo** en la versión previa, luego importa ese JSON desde v0.3.
-- La importación reemplaza los registros existentes en este navegador; haz una copia de seguridad antes.
-- Si un producto tenía **múltiples temporadas** en v0.2, solo la **primera** queda como temporada actual en v0.3 y la lista anterior se conserva en el campo `legacySeasonIds` para auditoría; no se pierden los demás valores del respaldo.
-- No se realizan cambios en tu hoja de Google Sheets. No hay sincronización entre dispositivos ni base de datos remota.
+## Pruebas y compilación
 
-## Desarrollo y pruebas
-
-Con Node.js 20+:
+Con Node.js 20 o superior:
 
 ```bash
-npm test     # reglas de negocio y casos de uso
-npm run build  # genera ../SubliGoris_Suite_3D_v0_3.html
+npm test
+npm run build
 ```
 
-Para revisar el proyecto modular localmente se necesita servir la carpeta desde HTTP, por ejemplo `python -m http.server 8000` y abrir `http://localhost:8000`.
+`npm test` cubre las reglas de catálogo y cotizador, las observaciones, validación de los 13 insumos, migraciones y costo unitario. `npm run build` genera `../SubliGoris_Suite_3D_v0_4.html` con los estilos y scripts integrados.

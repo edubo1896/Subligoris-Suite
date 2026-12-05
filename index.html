@@ -10,7 +10,7 @@
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite 3D · v0.3</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite 3D · v0.4</span></div>
     <div class="eyebrow">Administración comercial</div>
     <h1>SubliGoris Suite</h1><p>Tu catálogo, categorías, temporadas y cotizaciones en un mismo lugar.</p>
   </div>
@@ -61,6 +61,7 @@
       <div class="field"><label for="productcat">Tipo de producto *</label><select id="productcat" required></select></div>
       <div class="field"><label for="productprice">Precio de venta (MXN) *</label><input id="productprice" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="Ej. 200"><div class="hint">Obligatorio: mayor a $0.00, incluso al editar un producto.</div></div>
       <div class="field wide"><label for="productseason">Temporada (opcional)</label><select id="productseason"><option value="">Sin temporada</option></select><div class="hint">Solo se permite una temporada por producto. Puedes dejarla vacía.</div></div>
+      <div class="field wide"><label for="productnotes">Observaciones / dimensiones (opcional)</label><textarea id="productnotes" rows="3" maxlength="1500" placeholder="Ej. Ancho: 10 cm; alto: 15 cm. Imprimir con soportes tipo árbol."></textarea><div class="hint">Se muestran mediante el ícono ⓘ junto al nombre del producto. Máximo 1500 caracteres.</div></div>
     </div>
     <div class="preview"><span class="hint">Distribución estimada para precios nuevos o modificados · 50 / 25 / 25</span><div class="preview-grid"><div><small>Ganancia · 50%</small><strong id="previewgain">$0.00</strong></div><div><small>Insumos · 25%</small><strong id="previewinsumos">$0.00</strong></div><div><small>Mano de obra · 25%</small><strong id="previewlabor">$0.00</strong></div></div></div>
     <div class="note">Al cambiar únicamente el nombre, tipo o temporada de un producto importado, se conservará su ganancia registrada. Si cambias el precio, se aplicará la distribución 50/25/25.</div>
@@ -86,7 +87,26 @@
 </section>
 
 <section id="cotizador" hidden><h1>Cotizador 3D</h1><p class="muted">Estimación editable para tu Bambu Lab A1. Los valores iniciales son configurables.</p><div class="panel"><div class="row"><h3>Datos de impresión</h3><label class="inline small"><input type="checkbox" class="check" id="advanced"> Modo detallado</label></div><div class="formgrid"><div class="field wide"><label>Nombre o referencia</label><input id="quotename" placeholder="Ej. Figura personalizada"></div><div class="field"><label>Gramaje estimado de la app (g)</label><input id="grams" type="number" min="0" step=".01" value="100"></div><div class="field"><label>Tiempo por lote (horas)</label><input id="hours" type="number" min="0" step=".1" value="5"></div><div class="field"><label>Número de placas</label><input id="plates" type="number" min="1" step="1" value="1"></div><div class="field"><label>Piezas obtenidas en el lote</label><input id="pieces" type="number" min="1" step="1" value="1"></div><div class="field"><label>Colores</label><input id="colors" type="number" min="1" step="1" value="1"></div><div class="field"><label>Factor para estimación móvil</label><select id="factor"><option value="1">×1 — gramaje completo</option><option value="1.5">×1.5 — estimación</option><option value="2">×2 — estimación</option><option value="3">×3 — conservador</option></select></div><div class="field detail hide"><label>Soportes extra (g)</label><input id="supports" type="number" min="0" step=".1" value="0"></div><div class="field detail hide"><label>Purga + torre extra (g)</label><input id="purge" type="number" min="0" step=".1" value="0"></div><div class="field detail hide"><label>Modelado adicional (MXN/lote)</label><input id="modeling" type="number" min="0" step="1" value="0"></div><div class="field detail hide"><label>Empaque adicional (MXN/lote)</label><input id="packaging" type="number" min="0" step="1" value="0"></div></div><div class="note" id="tip">El factor multiplica el gramaje estimado completo. Si introduces soportes o purga por separado, utiliza ×1 para evitar contarlos dos veces.</div></div><div class="panel"><div class="row"><h3>Resultado estimado</h3><span class="pill">MXN</span></div><div class="result"><small>Costo total del lote (incluye reserva)</small><div class="amount" id="cost">—</div><div class="breakdown"><div><small>Costo por pieza</small><strong id="unitcost">—</strong></div><div><small>Venta recomendada por pieza</small><strong id="sale">—</strong></div><div><small>Utilidad estimada por pieza</small><strong id="profit">—</strong></div></div></div><p class="foot" id="details"></p></div></section>
-<section id="ajustes" hidden><h1>Configuración</h1><p class="muted">Costos iniciales editables para tus estimaciones.</p><div class="panel"><div class="formgrid"><div class="field"><label>Filamento PLA ($/kg)</label><input type="number" id="filament" value="300" min="0"></div><div class="field"><label>Electricidad ($/h)</label><input type="number" id="electricity" value="0.5" step=".01" min="0"></div><div class="field"><label>Desgaste impresora ($/h)</label><input type="number" id="wear" value="2" step=".01" min="0"></div><div class="field"><label>Preparación ($/placa)</label><input type="number" id="prep" value="5" min="0"></div><div class="field"><label>Reserva por fallos (%)</label><input type="number" id="reserve" value="10" min="0" max="100"></div><div class="field"><label>Mano de obra ($/h activa)</label><input type="number" id="laborrate" value="0" min="0"></div><div class="field"><label>Horas activas de trabajo por lote</label><input type="number" id="activehours" value="0" min="0" step=".25"></div><div class="field"><label>Margen de venta (%)</label><input type="number" id="margin" value="50" min="0" max="95"></div></div><div class="actions" style="margin-top:16px"><button class="btn" id="saveconfig">Guardar ajustes</button><button class="btn secondary" id="exportjson">Exportar respaldo</button><label class="btn secondary" for="importjson" style="cursor:pointer">Importar respaldo</label><input id="importjson" type="file" accept="application/json" hidden></div><p class="foot">El margen se calcula sobre el precio de venta: precio = costo / (1 − margen). Las horas de impresión son del lote completo, no por placa. La mano de obra activa se introduce aparte.</p></div><div class="note">Datos guardados únicamente en este navegador. No compartas el archivo de respaldo porque puede contener tus precios internos.</div></section>
+
+<section id="ajustes" hidden>
+  <h1>Configuración</h1>
+  <p class="muted">Ajusta los costos del cotizador y registra los precios de tus insumos. Toca los íconos ⓘ para conocer cómo capturar cada valor.</p>
+  <div class="panel">
+    <div class="panel-head"><div><h3>Parámetros del cotizador</h3><p class="hint">Valores por lote y por unidad de medida, según se indica en cada campo.</p></div></div>
+    <div class="formgrid" id="baseconfigfields"></div>
+    <p class="foot">El margen se calcula sobre el precio de venta: precio = costo / (1 − margen). Las horas de impresión corresponden al lote completo; el trabajo manual se registra por separado.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div><h3>Costos de insumos</h3><p class="hint">Captura el precio total del paquete y cuántas unidades incluye. El costo unitario se calcula automáticamente. Puedes dejar ambos campos vacíos si aún no conoces los valores.</p></div></div>
+    <div class="supply-grid" id="supplyfields"></div>
+    <p class="foot">Estos costos unitarios quedan guardados para usarlos en módulos posteriores. Por ahora, no se suman automáticamente al costo del cotizador.</p>
+  </div>
+  <div class="panel">
+    <div class="actions"><button class="btn primary" id="saveconfig" type="button">Guardar configuración</button><button class="btn secondary" id="exportjson" type="button">Exportar respaldo</button><label class="btn secondary" for="importjson" style="cursor:pointer">Importar respaldo</label><input id="importjson" type="file" accept="application/json" hidden></div>
+    <p class="foot">Los cambios se guardan al presionar «Guardar configuración».</p>
+  </div>
+  <div class="note">Datos guardados únicamente en este navegador. No compartas el archivo de respaldo porque puede contener tus precios internos.</div>
+</section>
 
 <div class="modal-overlay" id="deactivationoverlay" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deactivationtitle" aria-describedby="deactivationdesc">
@@ -95,8 +115,9 @@
     <form id="deactivationform"><div class="field"><label for="deactivationreason">Motivo de la baja *</label><textarea id="deactivationreason" required minlength="5" maxlength="500" rows="4" placeholder="Ej. Producto descontinuado, cambio de catálogo, error de captura…"></textarea><div class="hint">Mínimo 5 caracteres. Este comentario quedará guardado en el historial del registro.</div></div><div class="actions modal-actions"><button type="button" class="btn" id="canceldeactivation">Cancelar</button><button type="submit" class="btn danger-solid">Confirmar baja lógica</button></div></form>
   </div>
 </div>
+<div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.3 · Sin conexión a Google Sheets · Datos guardados localmente</footer>
+<footer class="foot">SubliGoris Suite · v0.4 · Sin conexión a Google Sheets · Datos guardados localmente</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
