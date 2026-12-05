@@ -21,14 +21,15 @@ export function normalizeData(input,seed=[]){
     const original=Array.isArray(p.seasonIds)?p.seasonIds.map(String).filter(x=>allowedSeasons.has(x)):[];
     const seasonId=allowedSeasons.has(String(p.seasonId))?String(p.seasonId):(original[0]||'');
     const legacySeasonIds=Array.isArray(p.legacySeasonIds)?p.legacySeasonIds:original.length>1?original:undefined;
-    return {...p,id:String(p.id||`legacy_${i+1}`),name:p.name.trim(),price:numberOrNull(p.price),gain:numberOrNull(p.gain),
+    const rawNotes=p.notes??p.comments??p.comentarios??p.observaciones??'';
+    return {...p,id:String(p.id||`legacy_${i+1}`),name:p.name.trim(),notes:typeof rawNotes==='string'?rawNotes.trim().slice(0,1500):'',price:numberOrNull(p.price),gain:numberOrNull(p.gain),
       typeId:allowedTypes.has(String(p.typeId))?String(p.typeId):resolveType(p.cat||'Sin tipo'),
       seasonId,seasonIds:seasonId?[seasonId]:[],
       ...(legacySeasonIds?{legacySeasonIds}:{}),
       active:p.active!==false&&p.isActive!==false,deletionReason:typeof p.deletionReason==='string'?p.deletionReason:'',
       deletedAt:p.deletedAt||null,history:Array.isArray(p.history)?p.history:[]};
   });
-  return {schemaVersion:3,products,types,seasons};
+  return {schemaVersion:4,products,types,seasons};
 }
 export function productSeasonId(product){return product.seasonId || product.seasonIds?.[0] || ''}
 export function typeAssociationCount(data,id){return data.products.filter(p=>p.typeId===id).length}
