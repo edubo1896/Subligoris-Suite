@@ -1,4 +1,7 @@
-import {DEFAULT_CONFIG} from '../data/defaults.js';
+import {SUPPLY_ITEMS} from '../data/defaults.js';
+import {NUMERIC_CONFIG_KEYS,normalizeConfiguration,buildConfiguration} from '../application/configuration-service.js';
+import {supplyUnitCost,parseSupplyEntry} from '../domain/supplies.js';
+import {initTooltips} from './tooltips.js';
 import {normalizeName} from '../domain/text.js';
 import {normalizeData,productSeasonId,typeAssociationCount,assertTypeCanDeactivate,assertPrice} from '../domain/catalog.js';
 import {saveProduct,upsertMaster,deactivate,reactivate,setSeasonForProducts} from '../application/catalog-service.js';
@@ -17,7 +20,17 @@ let selectedIds=new Set(), filteredIds=[];
 let toastTimer;
 function toast(message){const box=$('toast');box.textContent=message;box.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>box.hidden=true,3500)}
 function save(){try{persistCatalog(data);return true}catch{toast('No fue posible guardar: exporta un respaldo desde Ajustes.');return false}}
-function saveConfig(){config=Object.fromEntries(Object.keys(DEFAULT_CONFIG).map(k=>[k,Math.max(0,Number($(k).value)||0)]));try{persistConfig(config)}catch{toast('No se pudo guardar la configuración.');return}calc();toast('Configuración guardada.')}
+function saveConfig(){
+  const numeric=Object.fromEntries(NUMERIC_CONFIG_KEYS.map(key=>[key,$(key).value]));
+  const supplies=Object.fromEntries(SUPPLY_ITEMS.map(item=>[item.id,{
+    packageCost:$(`supply-${item.id}-cost`).value,units:$(`supply-${item.id}-units`).value
+  }]));
+  try{
+    const updated=buildConfiguration(numeric,supplies);
+    persistConfig(updated);config=updated;calc();
+    toast('Configuración e insumos guardados.');
+  }catch(error){toast(error.message);}
+}
 function typeById(id){return data.types.find(t=>t.id===id)}
 function seasonById(id){return data.seasons.find(s=>s.id===id)}
 function go(tab){document.querySelectorAll('main > section').forEach(s=>s.hidden=s.id!==tab);document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='catalogo')renderProducts();if(tab==='catalogos')renderMasters();if(tab==='nuevo'){if(editingProduct===null)resetProductForm();else fillProductForm();}if(tab==='inicio')renderHome();window.scrollTo(0,0)}
@@ -36,7 +49,7 @@ function getFiltered(){const q=normalizeName($('search').value),type=$('category
   const matches=data.products.filter(p=>{
     if(q&&!normalizeName(p.name).includes(q))return false;
     if(type&&p.typeId!==type)return false;
-    if(season&&!productSeasonId(p)===season)return false;
+    if(season&&productSeasonId(p)!==season)return false;
     if(status==='active'&&!p.active||status==='inactive'&&p.active)return false;
     return true;
   });
@@ -53,7 +66,7 @@ function renderProducts(){refreshSelectors();const list=getFiltered();filteredId
     const reason=p.active?'':`<div class="hint"><strong>Motivo:</strong> ${html(p.deletionReason||'No indicado')}<br>${html(shortDate(p.deletedAt))}</div>`;
     return `<tr class="${p.active?'':'row-inactive'}">
     <td><input class="check-product" type="checkbox" data-select="${html(p.id)}" ${selectedIds.has(p.id)?'checked':''} ${p.active?'':'disabled'} aria-label="Seleccionar ${html(p.name)}"></td>
-    <td><strong>${html(p.name)}</strong>${reason}</td>
+    <td><strong>${html(p.name)}</strong>${p.notes?`<button class="product-note-icon" type="button" data-product-note="${html(p.id)}" aria-label="Ver observaciones de ${html(p.name)}" aria-describedby="suite-tooltip" aria-expanded="false">ⓘ</button>`:''}${reason}</td>
     <td><span class="pill ${type?.active===false?'off':''}">${html(type?.name||'Sin tipo')}</span></td><td>${tags}</td>
     <td class="num">${p.price===null?'<span class="pending">Pendiente</span>':money(p.price)}</td>
     <td class="num">${p.gain===null?'<span class="pending">Pendiente</span>':`<span class="gain">${money(p.gain)}</span>`}</td>
@@ -76,7 +89,7 @@ $('bulkapply').addEventListener('click',()=>{
 });
 function resetProductForm(){
   editingProduct=null;$('formtitle').textContent='Agregar producto';$('productform').reset();refreshSelectors();
-  $('productcat').value='';$('productseason').value='';previewPrice();
+  $('productcat').value='';$('productseason').value='';$('productnotes').value='';previewPrice();
 }
 function fillProductForm(){
   const p=data.products.find(x=>x.id===editingProduct);
@@ -91,7 +104,7 @@ function fillProductForm(){
   if(sid&&![...$('productseason').options].some(o=>o.value===sid)){
     const archived=seasonById(sid);if(archived)$('productseason').add(new Option(`${archived.name} (inactiva)`,sid));
   }
-  $('productseason').value=sid;previewPrice();
+  $('productseason').value=sid;$('productnotes').value=p.notes||'';previewPrice();
 }
 function editProduct(id){editingProduct=id;go('nuevo')}
 function previewPrice(){const raw=$('productprice').value,price=raw===''?null:Number(raw);const amount=price===null?0:Math.max(0,price);$('previewgain').textContent=price===null||price<=0?'—':money(amount*.5);$('previewinsumos').textContent=price===null||price<=0?'—':money(amount*.25);$('previewlabor').textContent=price===null||price<=0?'—':money(amount*.25)}
@@ -104,7 +117,7 @@ $('productform').addEventListener('submit',e=>{
     const price=assertPrice($('productprice').value);
     saveProduct(data,{
       id:editingProduct,name:$('productname').value,typeId:$('productcat').value,
-      price,seasonId:$('productseason').value
+      price,seasonId:$('productseason').value,notes:$('productnotes').value
     });
     if(!save())return;
     const edited=Boolean(editingProduct);editingProduct=null;selectedIds.clear();go('catalogo');
@@ -168,11 +181,53 @@ function calc(){
   $('details').textContent=`Material estimado: ${result.grams.toFixed(1)} g · ${result.plates} placa(s) · ${result.pieces} pieza(s) · ${val('colors')} color(es). Precio orientativo; el modo rápido no identifica automáticamente soportes ni purga.`;
 }
 document.querySelectorAll('#cotizador input,#cotizador select').forEach(x=>x.addEventListener('input',calc));
-Object.keys(DEFAULT_CONFIG).forEach(k=>{if($(k))$(k).value=config[k]});$('saveconfig').onclick=saveConfig;
+const CONFIG_UI = [
+  {id:'filament',label:'Filamento PLA ($/kg)',step:'.01',help:'Costo total de 1 kilogramo de filamento PLA, en pesos mexicanos. Ejemplo: si la bobina de 1 kg te costó $300, escribe 300.'},
+  {id:'electricity',label:'Electricidad ($/h)',step:'.01',help:'Costo estimado de electricidad por cada hora de impresión, en MXN. Ejemplo: 0.50 representa cincuenta centavos por hora. No ingreses el importe total de la factura de luz.'},
+  {id:'wear',label:'Desgaste impresora ($/h)',step:'.01',help:'Monto que apartas por cada hora de uso de la impresora para mantenimiento y desgaste, en pesos mexicanos. Ejemplo: 2 significa $2 por hora.'},
+  {id:'prep',label:'Preparación ($/placa)',step:'.01',help:'Costo de preparar cada placa de impresión, en MXN: limpieza, adhesivos u otros consumibles. Ejemplo: 5 representa $5 por placa.'},
+  {id:'reserve',label:'Reserva por fallos (%)',step:'.01',max:'100',help:'Porcentaje adicional para cubrir fallos de impresión y desperdicio. Escribe solo el número, sin el signo %. Ejemplo: 10 equivale al 10 % del costo estimado.'},
+  {id:'laborrate',label:'Mano de obra ($/h activa)',step:'.01',help:'Valor en pesos de una hora de trabajo MANUAL, como limpieza, retiro de soportes o ensamblaje. Ejemplo: 80 significa $80 por hora de trabajo activo.'},
+  {id:'activehours',label:'Horas activas de trabajo por lote',step:'.25',help:'Tiempo total de trabajo manual invertido en todo el lote, expresado en horas decimales; excluye el tiempo en que la impresora trabaja sola. Ejemplo: 0.5 = 30 minutos.'},
+  {id:'margin',label:'Margen de venta (%)',step:'.01',max:'95',help:'Porcentaje de margen que deseas obtener sobre el precio de venta, NO recargo sobre el costo. Escribe solo el número. Ejemplo: 50 significa vender al doble del costo estimado.'}
+];
+function helpControl(text,label){return `<button class="help-icon" type="button" data-help="${html(text)}" aria-label="Ayuda: ${html(label)}" aria-describedby="suite-tooltip" aria-expanded="false">ⓘ</button>`}
+function initializeConfigFields(){
+  $('baseconfigfields').innerHTML=CONFIG_UI.map(entry=>`<div class="field"><div class="label-with-help"><label for="${entry.id}">${html(entry.label)}</label>${helpControl(entry.help,entry.label)}</div><input type="number" inputmode="decimal" id="${entry.id}" min="0" ${entry.max?`max="${entry.max}"`:''} step="${entry.step}" required></div>`).join('');
+  $('supplyfields').innerHTML=SUPPLY_ITEMS.map(item=>{
+    const cost=`supply-${item.id}-cost`,units=`supply-${item.id}-units`;
+    const costLabel=`Costo del paquete de ${item.name}`,unitsLabel='Unidades que contiene el paquete';
+    const costHelp=`Ingresa el precio TOTAL pagado por un paquete de ${item.name}, en pesos mexicanos. Ejemplo: si el paquete completo costó $189, escribe 189; no el precio de una unidad.`;
+    const unitsHelp=`Escribe la cantidad TOTAL de unidades que contiene un paquete de ${item.name}, usando un número entero positivo. Ejemplo: si el paquete trae 200 piezas, escribe 200. El costo unitario será costo del paquete ÷ unidades.`;
+    return `<div class="supply-card" data-supply-card="${html(item.id)}"><h4>${html(item.name)}</h4><div class="formgrid"><div class="field"><div class="label-with-help"><label for="${cost}">${html(costLabel)}</label>${helpControl(costHelp,costLabel)}</div><input id="${cost}" type="number" inputmode="decimal" min="0" step=".01" placeholder="Ej. 189" data-supply-input="${html(item.id)}"></div><div class="field"><div class="label-with-help"><label for="${units}">${html(unitsLabel)}</label>${helpControl(unitsHelp,unitsLabel)}</div><input id="${units}" type="number" inputmode="numeric" min="1" step="1" placeholder="Ej. 200" data-supply-input="${html(item.id)}"></div></div><div class="supply-cost">Costo por unidad: <strong id="supply-${item.id}-unit">Pendiente</strong></div></div>`;
+  }).join('');
+  $('supplyfields').addEventListener('input',event=>{const id=event.target.dataset.supplyInput;if(id)showUnitCost(id)});
+  fillConfigurationFields();
+}
+function showUnitCost(id){
+  const c=$(`supply-${id}-cost`).value.trim(),u=$(`supply-${id}-units`).value.trim(),label=$(`supply-${id}-unit`);
+  if(!c&&!u){label.textContent='Pendiente';return}
+  try{
+    const unit=supplyUnitCost(parseSupplyEntry(c,u,SUPPLY_ITEMS.find(x=>x.id===id)?.name||'insumo'));
+    label.textContent=unit===null?'Pendiente':`${new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',minimumFractionDigits:2,maximumFractionDigits:4}).format(unit)} / unidad`;
+  }catch{label.textContent='Completa o corrige ambos campos'}
+}
+function fillConfigurationFields(){
+  NUMERIC_CONFIG_KEYS.forEach(k=>{$(k).value=config[k]});
+  SUPPLY_ITEMS.forEach(item=>{
+    const entry=config.supplies?.[item.id]||{};
+    $(`supply-${item.id}-cost`).value=entry.packageCost??'';
+    $(`supply-${item.id}-units`).value=entry.units??'';
+    showUnitCost(item.id);
+  });
+}
+initializeConfigFields();
+initTooltips(id=>data.products.find(p=>p.id===id)?.notes||'');
+$('saveconfig').onclick=saveConfig;
 function download(filename,content,mime){const url=URL.createObjectURL(new Blob([content],{type:mime}));const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-$('csv').onclick=()=>{const csvSafe=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};const rows=[['ID','Producto','Tipo','Temporadas','Precio','Ganancia','Estado','Motivo de baja','Fecha de baja'],...data.products.map(p=>[p.id,p.name,typeById(p.typeId)?.name||'',seasonById(productSeasonId(p))?.name||'',p.price??'',p.gain??'',p.active?'Activo':'Baja lógica',p.deletionReason||'',p.deletedAt||''])];download('SubliGoris_Catalogo_3D_v0_3.csv','\ufeff'+rows.map(r=>r.map(csvSafe).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('CSV exportado, incluyendo los productos inactivos.')};
-$('exportjson').onclick=()=>download('SubliGoris_Respaldo_Suite_v0_3.json',JSON.stringify({...data,config,exportedAt:new Date().toISOString()},null,2),'application/json');
-$('importjson').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=JSON.parse(await file.text());if(!parsed||!Array.isArray(parsed.products)||parsed.products.some(p=>!p||typeof p.name!=='string'))throw new Error('El archivo no contiene un catálogo válido.');if(!confirm('¿Reemplazar el catálogo, tipos y temporadas por el respaldo seleccionado? Se conservarán los datos que tenga el respaldo.'))return;const incoming=normalizeData(parsed);data=incoming;const newConfig=parsed.config&&typeof parsed.config==='object'?parsed.config:null;if(newConfig){config={...DEFAULT_CONFIG,...Object.fromEntries(Object.entries(newConfig).filter(([k,v])=>k in DEFAULT_CONFIG&&Number.isFinite(Number(v))).map(([k,v])=>[k,Math.max(0,Number(v))]))};Object.keys(DEFAULT_CONFIG).forEach(k=>$(k).value=config[k]);try{persistConfig(config)}catch{}}
+$('csv').onclick=()=>{const csvSafe=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};const rows=[['ID','Producto','Tipo','Temporada','Precio','Ganancia','Observaciones','Estado','Motivo de baja','Fecha de baja'],...data.products.map(p=>[p.id,p.name,typeById(p.typeId)?.name||'',seasonById(productSeasonId(p))?.name||'',p.price??'',p.gain??'',p.notes||'',p.active?'Activo':'Baja lógica',p.deletionReason||'',p.deletedAt||''])];download('SubliGoris_Catalogo_3D_v0_4.csv','\ufeff'+rows.map(r=>r.map(csvSafe).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('CSV exportado, incluyendo los productos inactivos.')};
+$('exportjson').onclick=()=>download('SubliGoris_Respaldo_Suite_v0_4.json',JSON.stringify({...data,config,exportedAt:new Date().toISOString()},null,2),'application/json');
+$('importjson').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=JSON.parse(await file.text());if(!parsed||!Array.isArray(parsed.products)||parsed.products.some(p=>!p||typeof p.name!=='string'))throw new Error('El archivo no contiene un catálogo válido.');if(!confirm('¿Reemplazar el catálogo, tipos y temporadas por el respaldo seleccionado? Se conservarán los datos que tenga el respaldo.'))return;const incoming=normalizeData(parsed);data=incoming;const newConfig=parsed.config&&typeof parsed.config==='object'?parsed.config:null;if(newConfig){config=normalizeConfiguration(newConfig);fillConfigurationFields();try{persistConfig(config)}catch{}}
   selectedIds.clear();editingProduct=null;resetMasterForm('type');resetMasterForm('season');save();refreshSelectors();renderProducts();renderMasters();renderHome();calc();toast('Respaldo importado correctamente.')
 }catch(error){alert('No se pudo importar: '+error.message)}finally{e.target.value=''}});
 refreshSelectors();renderHome();renderProducts();renderMasters();previewPrice();calc();
