@@ -9,7 +9,7 @@ export function loadCatalog(){
   if(v03!==null)return normalizeData(v03,SEED);
   const v02=read(PREVIOUS_KEY,null);
   if(v02!==null)return normalizeData(v02,SEED);
-  const v02=read(OLDER_KEY,null);
+  const v02Legacy=read(OLDER_KEY,null);
   if(v02!==null)return normalizeData(v02,SEED);
   const v01=read(LEGACY_KEY,SEED);
   return normalizeData(Array.isArray(v01)?{products:v01}:v01,SEED);
