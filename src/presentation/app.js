@@ -1,4 +1,7 @@
-import {SUPPLY_ITEMS} from '../data/defaults.js';
+import {SUPPLY_ITEMS,QUOTE_MERCHANDISE_ID} from '../data/defaults.js';
+import {merchandiseAssociationCount,assertMerchandiseCanDeactivate} from '../domain/merchandise.js';
+import {upsertMerchandise,deactivateMerchandise,reactivateMerchandise} from '../application/merchandise-service.js';
+import {quoteExtraLines} from '../application/quote-service.js';
 import {NUMERIC_CONFIG_KEYS,normalizeConfiguration,buildConfiguration} from '../application/configuration-service.js';
 import {supplyUnitCost,parseSupplyEntry} from '../domain/supplies.js';
 import {initTooltips} from './tooltips.js';
@@ -14,8 +17,8 @@ const money = n => n===null || n===undefined || !Number.isFinite(Number(n)) ? 'P
 const html = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shortDate = iso => {if(!iso)return '';const d=new Date(iso);return Number.isNaN(+d)?'':d.toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'})};
 let data = loadCatalog();
-let config=loadConfig();
-let editingProduct=null, editingType=null, editingSeason=null, pendingDeactivation=null, currentMaster='types';
+let config=loadConfig(data.merchandise);
+let editingProduct=null, editingType=null, editingSeason=null, editingMerchandise=null, pendingDeactivation=null, currentMaster='types';
 let selectedIds=new Set(), filteredIds=[];
 let toastTimer;
 function toast(message){const box=$('toast');box.textContent=message;box.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>box.hidden=true,3500)}
@@ -23,11 +26,12 @@ function save(){try{persistCatalog(data);return true}catch{toast('No fue posible
 function saveConfig(){
   const numeric=Object.fromEntries(NUMERIC_CONFIG_KEYS.map(key=>[key,$(key).value]));
   const supplies=Object.fromEntries(SUPPLY_ITEMS.map(item=>[item.id,{
-    packageCost:$(`supply-${item.id}-cost`).value,units:$(`supply-${item.id}-units`).value
+    packageCost:$(`supply-${item.id}-cost`).value,units:$(`supply-${item.id}-units`).value,
+    merchandiseId:$(`supply-${item.id}-merchandise`).value,isDelivery:$(`supply-${item.id}-delivery`).value==='si'
   }]));
   try{
-    const updated=buildConfiguration(numeric,supplies);
-    persistConfig(updated);config=updated;calc();
+    const updated=buildConfiguration(numeric,supplies,data.merchandise);
+    persistConfig(updated);config=updated;renderMasters();renderExtras();calc();
     toast('Configuración e insumos guardados.');
   }catch(error){toast(error.message);}
 }
@@ -124,7 +128,7 @@ $('productform').addEventListener('submit',e=>{
     toast(edited?'Producto actualizado.':'Producto registrado.');
   }catch(err){toast(err.message);if(/precio/i.test(err.message))$('productprice').focus()}
 });
-function renderMasters(){document.querySelectorAll('[data-master]').forEach(b=>b.classList.toggle('active',b.dataset.master===currentMaster));$('typespanel').hidden=currentMaster!=='types';$('seasonspanel').hidden=currentMaster!=='seasons';renderTypes();renderSeasons();refreshSelectors()}
+function renderMasters(){document.querySelectorAll('[data-master]').forEach(b=>b.classList.toggle('active',b.dataset.master===currentMaster));$('typespanel').hidden=currentMaster!=='types';$('seasonspanel').hidden=currentMaster!=='seasons';$('merchandisepanel').hidden=currentMaster!=='merchandise';renderTypes();renderSeasons();renderMerchandise();refreshSelectors()}
 function setMaster(which){currentMaster=which;renderMasters()}
 document.querySelectorAll('[data-master]').forEach(b=>b.addEventListener('click',()=>setMaster(b.dataset.master)));
 function masterRows(kind){const items=kind==='type'?data.types:data.seasons,show=$('showinactive'+(kind==='type'?'types':'seasons')).checked;
@@ -136,6 +140,32 @@ function masterRows(kind){const items=kind==='type'?data.types:data.seasons,show
 }
 function renderTypes(){$('typetable').innerHTML=masterRows('type')}
 function renderSeasons(){$('seasontable').innerHTML=masterRows('season')}
+function renderMerchandise(){
+  const show=$('showinactivemerchandise').checked;
+  $('merchtable').innerHTML=data.merchandise.filter(m=>m.active||show).map(m=>{
+    const count=merchandiseAssociationCount(config,m.id);
+    const status=`<span class="status ${m.active?'':'off'}">${m.active?'Activo':'Baja lógica'}</span>`;
+    return `<tr><td><strong>${html(m.name)}</strong>${m.active?'':`<div class="hint">Motivo: ${html(m.deletionReason||'No indicado')} · ${html(shortDate(m.deletedAt))}</div>`}</td><td>${count} ${count>0?'<span class="hint">· Reasigna antes de dar de baja</span>':''}</td><td>${status}</td><td class="num"><div class="row-actions"><button class="btn small" type="button" data-merch-action="edit" data-id="${html(m.id)}">Editar</button>${m.active?`<button class="btn small danger" type="button" data-merch-action="deactivate" data-id="${html(m.id)}" ${count>0?'disabled title="Reasigna los insumos en Ajustes"':''}>Dar de baja</button>`:`<button class="btn small" type="button" data-merch-action="restore" data-id="${html(m.id)}">Reactivar</button>`}</div></td></tr>`;
+  }).join('')||'<tr><td colspan="4" class="muted">No hay registros.</td></tr>';
+}
+function resetMerchForm(){editingMerchandise=null;$('merchform').reset();$('merchformheading').textContent='Nueva mercancía';$('merchformsubmit').textContent='Crear mercancía';$('merchcancel').hidden=true}
+$('merchcancel').onclick=resetMerchForm;
+$('showinactivemerchandise').addEventListener('change',renderMerchandise);
+$('merchform').addEventListener('submit',event=>{
+  event.preventDefault();const previous=editingMerchandise;
+  try{upsertMerchandise(data,{id:previous,name:$('merchname').value});if(!save())return;
+    resetMerchForm();renderMasters();refreshSupplyMerchSelectors();toast(previous?'Mercancía actualizada.':'Mercancía creada.');
+  }catch(error){toast(error.message)}
+});
+$('merchtable').addEventListener('click',event=>{
+  const button=event.target.closest('[data-merch-action]');if(!button)return;
+  const item=data.merchandise.find(x=>x.id===button.dataset.id);if(!item)return;
+  if(button.dataset.merchAction==='edit'){
+    editingMerchandise=item.id;$('merchname').value=item.name;$('merchformheading').textContent='Editar mercancía';$('merchformsubmit').textContent='Guardar cambios';$('merchcancel').hidden=false;$('merchname').focus();
+  }else if(button.dataset.merchAction==='deactivate')openDeactivation('merchandise',item);
+  else if(button.dataset.merchAction==='restore')restore('merchandise',item.id);
+});
+
 function resetMasterForm(kind){if(kind==='type'){editingType=null;$('typeform').reset();$('typeformheading').textContent='Nuevo tipo de producto';$('typeformsubmit').textContent='Crear tipo';$('typecancel').hidden=true}else{editingSeason=null;$('seasonform').reset();$('seasonformheading').textContent='Nueva temporada';$('seasonformsubmit').textContent='Crear temporada';$('seasoncancel').hidden=true}}
 $('typecancel').onclick=()=>resetMasterForm('type');$('seasoncancel').onclick=()=>resetMasterForm('season');
 function startEditMaster(kind,id){const item=(kind==='type'?data.types:data.seasons).find(x=>x.id===id);if(!item)return;currentMaster=kind==='type'?'types':'seasons';renderMasters();if(kind==='type'){editingType=item.id;$('typename').value=item.name;$('typeformheading').textContent='Editar tipo de producto';$('typeformsubmit').textContent='Guardar cambios';$('typecancel').hidden=false;$('typename').focus()}else{editingSeason=item.id;$('seasonname').value=item.name;$('seasonformheading').textContent='Editar temporada';$('seasonformsubmit').textContent='Guardar cambios';$('seasoncancel').hidden=false;$('seasonname').focus()}}
@@ -152,10 +182,10 @@ $('typeform').addEventListener('submit',e=>{e.preventDefault();saveMaster('type'
 function clickMaster(e){const btn=e.target.closest('[data-master-action]');if(!btn)return;const [action,kind]=btn.dataset.masterAction.split('-');const entry=(kind==='type'?data.types:data.seasons).find(x=>x.id===btn.dataset.id);if(!entry)return;if(action==='edit')startEditMaster(kind,entry.id);if(action==='deactivate')openDeactivation(kind,entry);if(action==='restore')restore(kind,entry.id)}
 $('typetable').addEventListener('click',clickMaster);$('seasontable').addEventListener('click',clickMaster);
 $('showinactivetypes').addEventListener('change',renderTypes);$('showinactiveseasons').addEventListener('change',renderSeasons);
-function recordFor(kind,id){return (kind==='product'?data.products:kind==='type'?data.types:data.seasons).find(r=>r.id===id)}
+function recordFor(kind,id){return (kind==='product'?data.products:kind==='type'?data.types:kind==='season'?data.seasons:data.merchandise).find(r=>r.id===id)}
 function openDeactivation(kind,record){if(!record.active)return;
-  if(kind==='type'){try{assertTypeCanDeactivate(data,record.id)}catch(err){toast(err.message);return}}
-  pendingDeactivation={kind,id:record.id};const label=kind==='product'?'producto':kind==='type'?'tipo de producto':'temporada';const affected=kind==='type'?data.products.filter(p=>p.typeId===record.id).length:kind==='season'?data.products.filter(p=>productSeasonId(p)===record.id).length:0;
+  if(kind==='type'||kind==='merchandise'){try{if(kind==='type')assertTypeCanDeactivate(data,record.id);else assertMerchandiseCanDeactivate(config,record.id)}catch(err){toast(err.message);return}}
+  pendingDeactivation={kind,id:record.id};const label=kind==='product'?'producto':kind==='type'?'tipo de producto':kind==='merchandise'?'mercancía':'temporada';const affected=kind==='type'?data.products.filter(p=>p.typeId===record.id).length:kind==='season'?data.products.filter(p=>productSeasonId(p)===record.id).length:0;
   $('deactivationtitle').textContent=`Dar de baja ${label}`;
   $('deactivationdesc').textContent=`Vas a dar de baja «${record.name}». ${affected?`${affected} producto(s) mantendrán esta asociación histórica. `:''}No se eliminará físicamente. Para continuar, escribe el motivo de la baja y confirma.`;
   $('deactivationreason').value='';$('deactivationoverlay').hidden=false;document.body.style.overflow='hidden';$('deactivationreason').focus();
@@ -165,22 +195,77 @@ $('closemodal').onclick=$('canceldeactivation').onclick=closeDeactivation;
 $('deactivationoverlay').addEventListener('click',e=>{if(e.target===$('deactivationoverlay'))closeDeactivation()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('deactivationoverlay').hidden)closeDeactivation()});
 $('deactivationform').addEventListener('submit',e=>{e.preventDefault();if(!pendingDeactivation)return;const reason=$('deactivationreason').value.trim();if(reason.length<5){$('deactivationreason').setCustomValidity('Escribe al menos cinco caracteres.');$('deactivationreason').reportValidity();$('deactivationreason').setCustomValidity('');return}
-  const {kind,id}=pendingDeactivation;try{deactivate(data,kind,id,reason);selectedIds.delete(id);if(!save())return;closeDeactivation();refreshSelectors();renderProducts();renderMasters();renderHome();toast('Baja lógica registrada. El historial fue conservado.')}catch(err){toast(err.message);if(kind==='type')closeDeactivation()}
+  const {kind,id}=pendingDeactivation;try{if(kind==='merchandise')deactivateMerchandise(data,config,id,reason);else deactivate(data,kind,id,reason);selectedIds.delete(id);if(!save())return;closeDeactivation();refreshSelectors();renderProducts();renderMasters();refreshSupplyMerchSelectors();renderHome();toast('Baja lógica registrada. El historial fue conservado.')}catch(err){toast(err.message);if(kind==='type'||kind==='merchandise')closeDeactivation()}
 });
-function restore(kind,id){const item=recordFor(kind,id);if(!item||item.active)return;if(!confirm(`¿Reactivar «${item.name}»? Su historial de bajas se conservará.`))return;try{reactivate(data,kind,id);if(!save())return;refreshSelectors();renderProducts();renderMasters();renderHome();toast('Registro reactivado.')}catch(err){toast(err.message)}}
-// Cotizador: se conserva la lógica y los parámetros de la versión 0.1.
-function val(id){return Math.max(0,Number($(id).value)||0)}
+function restore(kind,id){const item=recordFor(kind,id);if(!item||item.active)return;if(!confirm(`¿Reactivar «${item.name}»? Su historial de bajas se conservará.`))return;try{if(kind==='merchandise')reactivateMerchandise(data,id);else reactivate(data,kind,id);if(!save())return;refreshSelectors();refreshSupplyMerchSelectors();renderProducts();renderMasters();renderHome();toast('Registro reactivado.')}catch(err){toast(err.message)}}
+// Cotizador 3D: datos por placa; extras opcionales por pieza y entrega por lote.
+function val(id){return Math.max(0,Number($(id)?.value)||0)}
+function currentExtraSelections(){
+  const selected={};
+  document.querySelectorAll('[data-extra-select]').forEach(box=>{
+    const id=box.dataset.extraSelect;
+    selected[id]={selected:box.checked,quantityPerPiece:val(`extra-qty-${id}`)||1};
+  });
+  return selected;
+}
+function renderExtras(){
+  const current=currentExtraSelections();
+  const {lines}=quoteExtraLines(config,current,QUOTE_MERCHANDISE_ID);
+  const optional=lines.filter(x=>!x.delivery),delivery=lines.filter(x=>x.delivery);
+  $('optionalextras').innerHTML=optional.map(x=>{
+    const canSelect=x.unitCost!==null;
+    const checked=current[x.id]?.selected===true&&canSelect;
+    return `<div class="extra-card"><label class="extra-check"><input type="checkbox" data-extra-select="${html(x.id)}" ${checked?'checked':''} ${canSelect?'':'disabled'}> <strong>${html(x.name)}</strong></label><div class="hint">${canSelect?`Costo unitario: ${money(x.unitCost)}`:'Falta configurar costo y unidades en Ajustes'}</div><div class="field"><label for="extra-qty-${html(x.id)}">Unidades por pieza</label><input id="extra-qty-${html(x.id)}" type="number" min="1" step="1" value="${current[x.id]?.quantityPerPiece||1}" ${checked?'':'disabled'}></div><div class="extra-total" id="extra-total-${html(x.id)}">${canSelect?'No seleccionado':'Pendiente'}</div></div>`;
+  }).join('')||'<p class="hint">No hay insumos opcionales clasificados como Producto 3D.</p>';
+  $('deliveryextras').innerHTML=delivery.map(x=>`<div class="delivery-chip"><div><strong>✓ ${html(x.name)}</strong><div class="hint">Obligatorio · 1 unidad por lote</div></div><span>${x.unitCost===null?'<strong class="pending">Costo pendiente</strong>':`<strong>${money(x.unitCost)} / unidad</strong>`}</span></div>`).join('')||'<p class="hint">No hay insumos marcados como obligatorios para entrega.</p>';
+  $('extraswarning').textContent=delivery.some(x=>x.unitCost===null)?'⚠ Hay insumos de entrega sin costo configurado. Completa sus datos en Ajustes para obtener precios finales.':'';
+}
+function breakdownRow(label,number,strong=false){return `<tr ${strong?'class="breakdown-total"':''}><td>${html(label)}</td><td class="num">${money(number)}</td></tr>`}
 function calc(){
-  if(!$('grams'))return;
   const advanced=$('advanced').checked;
   document.querySelectorAll('.detail').forEach(x=>x.classList.toggle('hide',!advanced));
-  const inputs=Object.fromEntries(['grams','factor','supports','purge','hours','plates','pieces','modeling','packaging'].map(id=>[id,val(id)]));
-  const result=calculateQuote({...inputs,advanced},config);
-  $('cost').textContent=money(result.cost);$('unitcost').textContent=money(result.unit);
-  $('sale').textContent=money(result.sale);$('profit').textContent=money(result.profit);
-  $('details').textContent=`Material estimado: ${result.grams.toFixed(1)} g · ${result.plates} placa(s) · ${result.pieces} pieza(s) · ${val('colors')} color(es). Precio orientativo; el modo rápido no identifica automáticamente soportes ni purga.`;
+  const keys=['grams','factor','supports','purge','hoursPerPlate','plates','piecesPerPlate','modeling','packaging'];
+  const inputs=Object.fromEntries(keys.map(id=>[id,val(id)]));
+  const {lines,missingDelivery}=quoteExtraLines(config,currentExtraSelections(),QUOTE_MERCHANDISE_ID);
+  const result=calculateQuote({...inputs,advanced},config,lines);
+  const missingOptional=result.pricedExtras.filter(x=>x.selected&&!x.delivery&&x.unitCost===null).map(x=>x.name);
+  const missing=[...missingDelivery,...missingOptional];
+  const valid=missing.length===0;
+  $('productionsummary').textContent=`${result.plates} placa(s) × ${val('hoursPerPlate')} h = ${result.totalHours.toFixed(2)} h totales  ·  ${result.plates} placa(s) × ${result.piecesPerPlate} pieza(s) = ${result.pieces} piezas`;
+  $('totaltime').textContent=`${result.totalHours.toFixed(2)} h`;
+  $('totalpieces').textContent=String(result.pieces);
+  $('cost').textContent=valid?money(result.cost):'Pendiente';
+  $('unitcost').textContent=valid?money(result.unit):'Pendiente';
+  $('quoteproblem').hidden=valid;
+  $('quoteproblem').textContent=valid?'':`No se pueden mostrar precios finales: falta configurar el costo de ${missing.join(', ')}. Ve a Ajustes y guarda el costo del paquete y las unidades.`;
+  for(const key of ['economic','recommended','premium']){
+    const item=result.offers[key];
+    $(`sale-${key}`).textContent=valid?money(item.price):'—';
+    $(`profit-${key}`).textContent=valid?`Utilidad por pieza: ${money(item.profit)}`:'—';
+    $(`margin-${key}`).textContent=valid?`Margen de utilidad: ${item.margin.toFixed(1)}%`:'Margen pendiente';
+  }
+  const b=result.breakdown;
+  const rows=[
+    ['Filamento (incluye gramaje adicional)',b.materialCost],
+    ['Electricidad',b.electricityCost],['Desgaste de impresora',b.wearCost],
+    ['Preparación de placas',b.preparationCost],['Mano de obra activa',b.laborCost],
+    ...(b.modelingCost?[['Modelado',b.modelingCost]]:[]),
+    ...(b.packagingCost?[['Empaque adicional',b.packagingCost]]:[]),
+    ['Reserva para fallos (solo producción)',b.reserveCost]
+  ];
+  $('quotebreakdown').innerHTML=rows.map(([label,amount])=>breakdownRow(label,amount)).join('')+
+    result.pricedExtras.filter(x=>x.units>0).map(x=>breakdownRow(`${x.delivery?'Entrega obligatoria':'Extra opcional'}: ${x.name} · ${x.units} × ${x.unitCost===null?'pendiente':money(x.unitCost)}`,x.total)).join('')+
+    breakdownRow('Total de costos del lote',valid?result.cost:null,true);
+  result.pricedExtras.filter(x=>!x.delivery).forEach(x=>{const node=$(`extra-total-${x.id}`);if(node)node.textContent=x.units>0?`${x.units} unidad(es) · ${x.total===null?'Pendiente':money(x.total)}`:'No seleccionado'});
+  $('details').textContent=`Material estimado: ${result.grams.toFixed(1)} g · ${result.plates} placa(s) · ${result.pieces} pieza(s) · ${val('colors')} color(es). La reserva se aplica a producción; los extras se agregan después. El modo rápido no detecta soportes ni purga por separado.`;
 }
-document.querySelectorAll('#cotizador input,#cotizador select').forEach(x=>x.addEventListener('input',calc));
+$('cotizador').addEventListener('input',event=>{
+  if(event.target.matches('[data-extra-select]')){
+    const q=$(`extra-qty-${event.target.dataset.extraSelect}`);if(q)q.disabled=!event.target.checked;
+  }
+  calc();
+});
+$('cotizador').addEventListener('change',calc);
 const CONFIG_UI = [
   {id:'filament',label:'Filamento PLA ($/kg)',step:'.01',help:'Costo total de 1 kilogramo de filamento PLA, en pesos mexicanos. Ejemplo: si la bobina de 1 kg te costó $300, escribe 300.'},
   {id:'electricity',label:'Electricidad ($/h)',step:'.01',help:'Costo estimado de electricidad por cada hora de impresión, en MXN. Ejemplo: 0.50 representa cincuenta centavos por hora. No ingreses el importe total de la factura de luz.'},
@@ -192,16 +277,51 @@ const CONFIG_UI = [
   {id:'margin',label:'Margen de venta (%)',step:'.01',max:'95',help:'Porcentaje de margen que deseas obtener sobre el precio de venta, NO recargo sobre el costo. Escribe solo el número. Ejemplo: 50 significa vender al doble del costo estimado.'}
 ];
 function helpControl(text,label){return `<button class="help-icon" type="button" data-help="${html(text)}" aria-label="Ayuda: ${html(label)}" aria-describedby="suite-tooltip" aria-expanded="false">ⓘ</button>`}
+function refreshSupplyMerchSelectors(){
+  for(const item of SUPPLY_ITEMS){
+    const element=$(`supply-${item.id}-merchandise`);
+    if(!element)continue;
+    const current=element.value||config.supplies?.[item.id]?.merchandiseId||QUOTE_MERCHANDISE_ID;
+    const list=data.merchandise.filter(m=>m.active||m.id===current);
+    element.innerHTML=list.map(m=>`<option value="${html(m.id)}">${html(m.name)}${m.active?'':' (inactiva)'}</option>`).join('');
+    if([...element.options].some(o=>o.value===current))element.value=current;
+  }
+  regroupSupplyCards();
+}
+function regroupSupplyCards(){
+  const groups=$('supplyfields');
+  for(const m of data.merchandise){
+    let section=$( `supply-group-${m.id}` );
+    if(!section){section=document.createElement('section');section.className='supply-group';section.id=`supply-group-${m.id}`;
+      section.innerHTML=`<h4>${html(m.name)}${m.active?'':' (inactiva)'}</h4><div class="supply-grid" data-supply-grid="${html(m.id)}"></div>`;
+      groups.append(section);
+    }else section.querySelector('h4').textContent=m.name+(m.active?'':' (inactiva)');
+  }
+  for(const item of SUPPLY_ITEMS){
+    const merchId=$(`supply-${item.id}-merchandise`).value;
+    const grid=groups.querySelector(`[data-supply-grid="${CSS.escape(merchId)}"]`);
+    const card=groups.querySelector(`[data-supply-card="${item.id}"]`);
+    if(grid&&card&&card.parentElement!==grid)grid.append(card);
+  }
+  groups.querySelectorAll('.supply-group').forEach(group=>{const grid=group.querySelector('.supply-grid');group.hidden=!grid||grid.children.length===0});
+}
 function initializeConfigFields(){
   $('baseconfigfields').innerHTML=CONFIG_UI.map(entry=>`<div class="field"><div class="label-with-help"><label for="${entry.id}">${html(entry.label)}</label>${helpControl(entry.help,entry.label)}</div><input type="number" inputmode="decimal" id="${entry.id}" min="0" ${entry.max?`max="${entry.max}"`:''} step="${entry.step}" required></div>`).join('');
   $('supplyfields').innerHTML=SUPPLY_ITEMS.map(item=>{
-    const cost=`supply-${item.id}-cost`,units=`supply-${item.id}-units`;
+    const cost=`supply-${item.id}-cost`,units=`supply-${item.id}-units`,merch=`supply-${item.id}-merchandise`,delivery=`supply-${item.id}-delivery`;
     const costLabel=`Costo del paquete de ${item.name}`,unitsLabel='Unidades que contiene el paquete';
     const costHelp=`Ingresa el precio TOTAL pagado por un paquete de ${item.name}, en pesos mexicanos. Ejemplo: si el paquete completo costó $189, escribe 189; no el precio de una unidad.`;
     const unitsHelp=`Escribe la cantidad TOTAL de unidades que contiene un paquete de ${item.name}, usando un número entero positivo. Ejemplo: si el paquete trae 200 piezas, escribe 200. El costo unitario será costo del paquete ÷ unidades.`;
-    return `<div class="supply-card" data-supply-card="${html(item.id)}"><h4>${html(item.name)}</h4><div class="formgrid"><div class="field"><div class="label-with-help"><label for="${cost}">${html(costLabel)}</label>${helpControl(costHelp,costLabel)}</div><input id="${cost}" type="number" inputmode="decimal" min="0" step=".01" placeholder="Ej. 189" data-supply-input="${html(item.id)}"></div><div class="field"><div class="label-with-help"><label for="${units}">${html(unitsLabel)}</label>${helpControl(unitsHelp,unitsLabel)}</div><input id="${units}" type="number" inputmode="numeric" min="1" step="1" placeholder="Ej. 200" data-supply-input="${html(item.id)}"></div></div><div class="supply-cost">Costo por unidad: <strong id="supply-${item.id}-unit">Pendiente</strong></div></div>`;
+    return `<div class="supply-card" data-supply-card="${html(item.id)}"><h4>${html(item.name)}</h4><div class="formgrid">
+      <div class="field"><div class="label-with-help"><label for="${cost}">${html(costLabel)}</label>${helpControl(costHelp,costLabel)}</div><input id="${cost}" type="number" inputmode="decimal" min="0" step=".01" placeholder="Ej. 189" data-supply-input="${html(item.id)}"></div>
+      <div class="field"><div class="label-with-help"><label for="${units}">${html(unitsLabel)}</label>${helpControl(unitsHelp,unitsLabel)}</div><input id="${units}" type="number" inputmode="numeric" min="1" step="1" placeholder="Ej. 200" data-supply-input="${html(item.id)}"></div>
+      <div class="field"><div class="label-with-help"><label for="${merch}">Mercancía</label>${helpControl('Asocia el insumo a un cotizador específico. Si además se marca para entrega, aparecerá obligatoriamente en todos los cotizadores, sin importar la mercancía.', 'Mercancía')}</div><select id="${merch}" data-supply-merchandise="${html(item.id)}"></select></div>
+      <div class="field"><div class="label-with-help"><label for="${delivery}">¿Es insumo para entrega?</label>${helpControl('Sí: uso obligatorio, 1 unidad por lote (pedido), en TODOS los cotizadores. No: Extra opcional solo del cotizador asociado a la mercancía. Si se marca Sí, no se duplica como opcional.', '¿Es insumo para entrega?')}</div><select id="${delivery}"><option value="no">No</option><option value="si">Sí</option></select></div>
+      </div><div class="supply-cost">Costo por unidad: <strong id="supply-${item.id}-unit">Pendiente</strong></div></div>`;
   }).join('');
   $('supplyfields').addEventListener('input',event=>{const id=event.target.dataset.supplyInput;if(id)showUnitCost(id)});
+  $('supplyfields').addEventListener('change',event=>{if(event.target.dataset.supplyMerchandise)regroupSupplyCards()});
+  refreshSupplyMerchSelectors();
   fillConfigurationFields();
 }
 function showUnitCost(id){
@@ -218,16 +338,20 @@ function fillConfigurationFields(){
     const entry=config.supplies?.[item.id]||{};
     $(`supply-${item.id}-cost`).value=entry.packageCost??'';
     $(`supply-${item.id}-units`).value=entry.units??'';
+    $(`supply-${item.id}-merchandise`).value=entry.merchandiseId||QUOTE_MERCHANDISE_ID;
+    $(`supply-${item.id}-delivery`).value=entry.isDelivery?'si':'no';
     showUnitCost(item.id);
   });
+  regroupSupplyCards();
 }
 initializeConfigFields();
+renderExtras();
 initTooltips(id=>data.products.find(p=>p.id===id)?.notes||'');
 $('saveconfig').onclick=saveConfig;
 function download(filename,content,mime){const url=URL.createObjectURL(new Blob([content],{type:mime}));const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-$('csv').onclick=()=>{const csvSafe=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};const rows=[['ID','Producto','Tipo','Temporada','Precio','Ganancia','Observaciones','Estado','Motivo de baja','Fecha de baja'],...data.products.map(p=>[p.id,p.name,typeById(p.typeId)?.name||'',seasonById(productSeasonId(p))?.name||'',p.price??'',p.gain??'',p.notes||'',p.active?'Activo':'Baja lógica',p.deletionReason||'',p.deletedAt||''])];download('SubliGoris_Catalogo_3D_v0_4.csv','\ufeff'+rows.map(r=>r.map(csvSafe).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('CSV exportado, incluyendo los productos inactivos.')};
-$('exportjson').onclick=()=>download('SubliGoris_Respaldo_Suite_v0_4.json',JSON.stringify({...data,config,exportedAt:new Date().toISOString()},null,2),'application/json');
-$('importjson').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=JSON.parse(await file.text());if(!parsed||!Array.isArray(parsed.products)||parsed.products.some(p=>!p||typeof p.name!=='string'))throw new Error('El archivo no contiene un catálogo válido.');if(!confirm('¿Reemplazar el catálogo, tipos y temporadas por el respaldo seleccionado? Se conservarán los datos que tenga el respaldo.'))return;const incoming=normalizeData(parsed);data=incoming;const newConfig=parsed.config&&typeof parsed.config==='object'?parsed.config:null;if(newConfig){config=normalizeConfiguration(newConfig);fillConfigurationFields();try{persistConfig(config)}catch{}}
-  selectedIds.clear();editingProduct=null;resetMasterForm('type');resetMasterForm('season');save();refreshSelectors();renderProducts();renderMasters();renderHome();calc();toast('Respaldo importado correctamente.')
+$('csv').onclick=()=>{const csvSafe=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};const rows=[['ID','Producto','Tipo','Temporada','Precio','Ganancia','Observaciones','Estado','Motivo de baja','Fecha de baja'],...data.products.map(p=>[p.id,p.name,typeById(p.typeId)?.name||'',seasonById(productSeasonId(p))?.name||'',p.price??'',p.gain??'',p.notes||'',p.active?'Activo':'Baja lógica',p.deletionReason||'',p.deletedAt||''])];download('SubliGoris_Catalogo_3D_v0_5.csv','\ufeff'+rows.map(r=>r.map(csvSafe).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('CSV exportado, incluyendo los productos inactivos.')};
+$('exportjson').onclick=()=>download('SubliGoris_Respaldo_Suite_v0_5.json',JSON.stringify({...data,config,exportedAt:new Date().toISOString()},null,2),'application/json');
+$('importjson').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=JSON.parse(await file.text());if(!parsed||!Array.isArray(parsed.products)||parsed.products.some(p=>!p||typeof p.name!=='string'))throw new Error('El archivo no contiene un catálogo válido.');if(!confirm('¿Reemplazar el catálogo, tipos y temporadas por el respaldo seleccionado? Se conservarán los datos que tenga el respaldo.'))return;const incoming=normalizeData(parsed);data=incoming;const newConfig=parsed.config&&typeof parsed.config==='object'?parsed.config:null;if(newConfig){config=normalizeConfiguration(newConfig,data.merchandise);refreshSupplyMerchSelectors();fillConfigurationFields();try{persistConfig(config)}catch{}}
+  selectedIds.clear();editingProduct=null;resetMasterForm('type');resetMasterForm('season');resetMerchForm();save();refreshSelectors();refreshSupplyMerchSelectors();renderProducts();renderMasters();renderHome();renderExtras();calc();toast('Respaldo importado correctamente.')
 }catch(error){alert('No se pudo importar: '+error.message)}finally{e.target.value=''}});
 refreshSelectors();renderHome();renderProducts();renderMasters();previewPrice();calc();
