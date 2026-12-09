@@ -1,19 +1,20 @@
 import {SEED} from '../data/seed-products.js';
-import {STORAGE_KEY,PREVIOUS_KEY,OLDER_KEY,LEGACY_KEY,CONFIG_KEY} from '../data/defaults.js';
+import {STORAGE_KEY,PREVIOUS_KEYS,CONFIG_KEY,PREVIOUS_CONFIG_KEY} from '../data/defaults.js';
 import {normalizeConfiguration} from '../application/configuration-service.js';
 import {normalizeData} from '../domain/catalog.js';
 
 const read=(key,fallback)=>{try{const text=localStorage.getItem(key);return text===null?fallback:JSON.parse(text)}catch{return fallback}};
 export function loadCatalog(){
-  const v03=read(STORAGE_KEY,null);
-  if(v03!==null)return normalizeData(v03,SEED);
-  const v02=read(PREVIOUS_KEY,null);
-  if(v02!==null)return normalizeData(v02,SEED);
-  const v02Legacy=read(OLDER_KEY,null);
-  if(v02!==null)return normalizeData(v02,SEED);
-  const v01=read(LEGACY_KEY,SEED);
-  return normalizeData(Array.isArray(v01)?{products:v01}:v01,SEED);
+  for(const key of [STORAGE_KEY,...PREVIOUS_KEYS]){
+    const content=read(key,null);
+    if(content!==null)return normalizeData(Array.isArray(content)?{products:content}:content,SEED);
+  }
+  return normalizeData({products:SEED},SEED);
 }
 export function persistCatalog(data){localStorage.setItem(STORAGE_KEY,JSON.stringify(data))}
-export function loadConfig(){return normalizeConfiguration(read(CONFIG_KEY,{}))}
+export function loadConfig(merchandise){
+  const stored=read(CONFIG_KEY,null);
+  const legacy=stored===null?read(PREVIOUS_CONFIG_KEY,{}):stored;
+  return normalizeConfiguration(legacy,merchandise);
+}
 export function persistConfig(config){localStorage.setItem(CONFIG_KEY,JSON.stringify(config))}
