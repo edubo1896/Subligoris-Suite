@@ -1,5 +1,6 @@
 import {normalizeName,numberOrNull,uid} from './text.js';
 import {DEFAULT_TYPES,DEFAULT_SEASONS} from '../data/defaults.js';
+import {normalizeMerchandise} from './merchandise.js';
 
 // Compatibilidad con respaldos v0.1 y v0.2. Solo una temporada vigente por producto.
 export function normalizeData(input,seed=[]){
@@ -29,7 +30,7 @@ export function normalizeData(input,seed=[]){
       active:p.active!==false&&p.isActive!==false,deletionReason:typeof p.deletionReason==='string'?p.deletionReason:'',
       deletedAt:p.deletedAt||null,history:Array.isArray(p.history)?p.history:[]};
   });
-  return {schemaVersion:4,products,types,seasons};
+  return {schemaVersion:5,products,types,seasons,merchandise:normalizeMerchandise(raw.merchandise)};
 }
 export function productSeasonId(product){return product.seasonId || product.seasonIds?.[0] || ''}
 export function typeAssociationCount(data,id){return data.products.filter(p=>p.typeId===id).length}
