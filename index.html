@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101c29">
-  <meta name="description" content="SubliGoris Suite 3D: catálogo de precios, temporadas, tipos de producto y cotizaciones.">
-  <title>SubliGoris Suite · 3D</title>
+  <meta name="description" content="SubliGoris Suite: catálogo, cotizador 3D y registro de ventas y pedidos.">
+  <title>SubliGoris Suite · Ventas y 3D</title>
   <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite 3D · v0.5.2</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.6</span></div>
     <div class="eyebrow">Administración comercial</div>
-    <h1>SubliGoris Suite</h1><p>Tu catálogo, categorías, temporadas y cotizaciones en un mismo lugar.</p>
+    <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones y ventas en una misma plataforma.</p>
   </div>
 </header>
 <main>
@@ -22,6 +22,7 @@
   <button data-tab="nuevo" type="button">＋ Producto</button>
   <button data-tab="catalogos" type="button">≡ Catálogos</button>
   <button data-tab="cotizador" type="button">◈ Cotizador 3D</button>
+  <button data-tab="ventas" type="button">▤ Ventas y pedidos</button>
   <button data-tab="ajustes" type="button">⚙ Ajustes</button>
 </nav>
 
@@ -31,6 +32,7 @@
     <button class="tile" data-go="catalogo" type="button"><span class="tile-icon">▦</span><strong>Catálogo de precios</strong><small>Precios, ganancias, temporadas y bajas lógicas.</small></button>
     <button class="tile" data-go="catalogos" type="button"><span class="tile-icon">≡</span><strong>Catálogos maestros</strong><small>Administra tipos de producto, temporadas y mercancías.</small></button>
     <button class="tile" data-go="cotizador" type="button"><span class="tile-icon">◈</span><strong>Cotizador 3D</strong><small>Estima material, energía, desgaste y precio de venta.</small></button>
+    <button class="tile" data-go="ventas" type="button"><span class="tile-icon">▤</span><strong>Ventas y pedidos</strong><small>Historial, clientes, cobros y utilidades registradas.</small></button>
   </div>
   <div class="panel"><div class="panel-head"><h2>Resumen del catálogo</h2><span class="hint">Guardado en este navegador</span></div><div class="stats"><div class="stat"><span class="name">Productos activos</span><strong class="value" id="homeactive">—</strong></div><div class="stat"><span class="name">Productos dados de baja</span><strong class="value" id="homeinactive">—</strong></div><div class="stat"><span class="name">Temporadas activas</span><strong class="value" id="homeseasons">—</strong></div></div></div>
 </section>
@@ -135,6 +137,62 @@
   </div>
 </section>
 
+
+<section id="ventas" hidden>
+  <div class="section-head"><div><h2 class="page-title">Ventas y pedidos</h2><p class="subhead">Historial importado de la pestaña PEDIDOS y nuevas ventas. Las filas históricas no se agrupan automáticamente.</p></div>
+    <div class="actions"><button class="btn" type="button" id="sales-export-csv">Exportar CSV</button><label class="btn" for="sales-import-json" style="cursor:pointer">Importar historial</label><input id="sales-import-json" type="file" accept="application/json,.json" hidden><button class="btn primary" data-go="nuevaventa" type="button">+ Registrar venta</button></div>
+  </div>
+  <div class="sales-kpis">
+    <div class="stat"><span class="name">Registros activos</span><strong class="value" id="sales-kpi-count">—</strong></div>
+    <div class="stat"><span class="name">Importe registrado¹</span><strong class="value" id="sales-kpi-amount">—</strong></div>
+    <div class="stat"><span class="name">Marcado pagado¹</span><strong class="value" id="sales-kpi-paid">—</strong></div>
+    <div class="stat"><span class="name">Saldo pendiente identificado¹</span><strong class="value" id="sales-kpi-due">—</strong></div>
+    <div class="stat"><span class="name">Utilidad anotada¹</span><strong class="value" id="sales-kpi-profit">—</strong></div>
+  </div>
+  <div class="note">¹ Los importes históricos proceden de Excel y pueden contener diferencias o datos faltantes. «Marcado pagado» no es un estado de cuenta bancario y la utilidad anotada no equivale a flujo de efectivo. Las cortesías quedan fuera del importe de ventas.</div>
+  <div class="panel">
+    <div class="sales-filters">
+      <div class="field sales-search"><label for="sales-search">Buscar cliente o producto</label><input id="sales-search" type="search" placeholder="Ej. Llavero, cliente, taza"></div>
+      <div class="field"><label for="sales-period">Mes</label><select id="sales-period"><option value="">Todos los meses</option></select></div>
+      <div class="field"><label for="sales-payment">Pago</label><select id="sales-payment"><option value="">Todos</option><option value="paid">Pagado</option><option value="partial">Parcial</option><option value="pending">Pendiente</option><option value="courtesy">Cortesía</option><option value="review">Por revisar</option></select></div>
+      <div class="field"><label for="sales-merch">Mercancía</label><select id="sales-merch"><option value="">Todas</option></select></div>
+      <div class="field"><label for="sales-stage">Elaboración</label><select id="sales-stage"><option value="">Todos</option><option value="registrado">Registrado</option><option value="elaboracion">En elaboración</option><option value="listo">Listo para entregar</option><option value="entregado">Entregado</option><option value="sin_dato">Sin dato (histórico)</option></select></div>
+      <div class="field"><label for="sales-active">Registros</label><select id="sales-active"><option value="active">Activos</option><option value="inactive">Dados de baja</option><option value="all">Todos</option></select></div>
+      <div class="field field-action"><button class="btn reset-filters" type="button" id="sales-clear">Limpiar filtros</button></div>
+    </div>
+  </div>
+  <div class="panel"><div class="panel-head"><div><h3>Historial de ventas</h3><p class="hint" id="sales-count">—</p></div><span class="hint">Desliza para consultar todas las columnas.</span></div>
+    <div class="scroll"><table class="table sales-table"><thead><tr><th>Referencia / periodo</th><th>Cliente</th><th>Productos</th><th class="num">Total</th><th>Pago</th><th>Elaboración</th><th>Validación</th><th class="num">Acciones</th></tr></thead><tbody id="sales-rows"></tbody></table></div>
+    <p class="hint" id="sales-empty-note" hidden>No hay registros con esos filtros. Puedes registrar una venta nueva o importar el historial privado desde un archivo JSON.</p>
+  </div>
+</section>
+
+<section id="nuevaventa" hidden>
+  <div class="section-head"><div><h2 class="page-title">Registrar venta</h2><p class="subhead">Una venta puede incluir varios productos. Los precios y costos se guardan como fotografía de la operación.</p></div><button class="btn" data-go="ventas" type="button">Volver al historial</button></div>
+  <form id="sales-form">
+    <div class="panel"><div class="panel-head"><h3>Información del pedido</h3></div><div class="formgrid">
+      <div class="field"><label for="sale-client">Cliente *</label><input id="sale-client" maxlength="150" minlength="2" required placeholder="Nombre del comprador"></div>
+      <div class="field"><label for="sale-date">Fecha de venta *</label><input id="sale-date" type="date" required></div>
+      <div class="field"><label for="sale-stage">Estado de elaboración</label><select id="sale-stage"><option value="registrado">Registrado</option><option value="elaboracion">En elaboración</option><option value="listo">Listo para entregar</option><option value="entregado">Entregado</option></select></div>
+      <div class="field"><label for="sale-initial-paid">Pago recibido en esta venta (MXN)</label><input id="sale-initial-paid" type="number" min="0" step=".01" value="0" required inputmode="decimal"><span class="hint">Se registra el importe inicial; abonos posteriores se incorporarán en la siguiente etapa.</span></div>
+      <div class="field wide"><label class="inline"><input type="checkbox" id="sale-courtesy"> Cortesía / regalo (no se cobrará al cliente)</label></div>
+      <div class="field wide"><label for="sale-notes">Observaciones (opcional)</label><textarea id="sale-notes" rows="2" maxlength="1500" placeholder="Personalización, forma de entrega, instrucciones..."></textarea></div>
+    </div></div>
+    <div class="panel"><div class="panel-head"><div><h3>Productos de la venta</h3><p class="hint">Selecciona un producto del catálogo o escribe uno personalizado. Puedes ajustar su precio y los costos reales.</p></div><button class="btn" id="sale-add-line" type="button">+ Agregar producto</button></div><div id="sale-lines" class="sale-lines"></div></div>
+    <div class="panel"><div class="panel-head"><h3>Resumen financiero del pedido</h3><span class="pill">MXN</span></div><div class="sales-kpis sales-preview"><div class="stat"><span class="name">Total de la venta</span><strong class="value" id="sale-preview-total">$0.00</strong></div><div class="stat"><span class="name">Costos estimados</span><strong class="value" id="sale-preview-cost">$0.00</strong></div><div class="stat"><span class="name">Utilidad estimada</span><strong class="value" id="sale-preview-profit">$0.00</strong></div><div class="stat"><span class="name">Saldo restante</span><strong class="value" id="sale-preview-balance">$0.00</strong></div></div>
+      <p class="hint" id="sale-preview-warning">Los importes mostrados son estimaciones según los costos capturados, no un reporte de cobros reales.</p>
+      <div class="actions"><button class="btn primary" type="submit">Guardar venta</button><button class="btn" data-go="ventas" type="button">Cancelar</button></div>
+    </div>
+  </form>
+</section>
+
+<section id="detalleventa" hidden>
+  <div class="section-head"><div><h2 class="page-title">Detalle de venta</h2><p class="subhead" id="sale-detail-summary">Consulta los importes originales y el estado de la operación.</p></div><button class="btn" data-go="ventas" type="button">Volver al historial</button></div>
+  <div id="sale-detail-content"></div>
+</section>
+
+<div class="modal-overlay" id="sale-deactivate-overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="sale-deactivate-title"><div class="panel-head"><h3 id="sale-deactivate-title">Dar de baja una venta</h3><button type="button" id="sale-deactivate-close" class="icon-close" aria-label="Cerrar">×</button></div><p class="subhead">La venta y su historial permanecerán disponibles para reportes. Indica un motivo para confirmar.</p><form id="sale-deactivate-form"><div class="field"><label for="sale-deactivate-reason">Motivo de baja *</label><textarea id="sale-deactivate-reason" required minlength="5" maxlength="500" rows="3"></textarea></div><div class="actions modal-actions"><button type="button" class="btn" id="sale-deactivate-cancel">Cancelar</button><button type="submit" class="btn danger-solid">Confirmar baja</button></div></form></div></div>
+
 <section id="ajustes" hidden>
   <h1>Configuración</h1>
   <p class="muted">Ajusta los costos del cotizador y registra los precios de tus insumos. Toca los íconos ⓘ para conocer cómo capturar cada valor.</p>
@@ -168,7 +226,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.5.2 · Sin conexión a Google Sheets · Datos guardados localmente</footer>
+<footer class="foot">SubliGoris Suite · v0.6 · Datos locales · Sin sincronización automática con Google Sheets</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
