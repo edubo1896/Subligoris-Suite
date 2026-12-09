@@ -7,10 +7,13 @@ const ordered=[
  'src/data/seed-products.js',
  'src/data/defaults.js',
  'src/domain/text.js',
+ 'src/domain/merchandise.js',
  'src/domain/catalog.js',
  'src/domain/quote.js',
  'src/domain/supplies.js',
  'src/application/catalog-service.js',
+ 'src/application/merchandise-service.js',
+ 'src/application/quote-service.js',
  'src/application/configuration-service.js',
  'src/infrastructure/local-storage.js',
  'src/presentation/tooltips.js',
@@ -31,6 +34,6 @@ const combined=page
   .replace('<link rel="stylesheet" href="assets/styles.css">',`<style>\n${styles}\n</style>`)
   .replace('<script type="module" src="src/main.js"></script>',`<script>\n${script}\n</script>`);
 if(combined.includes('src/main.js')||combined.includes('href="assets/styles.css"'))throw new Error('Faltan recursos por incrustar');
-const output=path.resolve(root,'..','SubliGoris_Suite_3D_v0_4.html');
+const output=path.resolve(root,'..','SubliGoris_Suite_3D_v0_5.html');
 await writeFile(output,combined,'utf8');
 console.log(`HTML único generado: ${output} (${Buffer.byteLength(combined)} bytes)`);
