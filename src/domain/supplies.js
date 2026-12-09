@@ -1,10 +1,11 @@
-import {SUPPLY_ITEMS,QUOTE_MERCHANDISE_ID} from '../data/defaults.js';
+import {QUOTE_MERCHANDISE_ID} from '../data/defaults.js';
+import {supplyCatalog} from './supply-catalog.js';
 
 // Modelo de costos unitarios independiente de DOM y localStorage.
 // null significa que todavía no se registraron los datos de ese insumo.
-export function normalizeSupplySettings(raw,merchandiseIds=null){
+export function normalizeSupplySettings(raw,merchandiseIds=null,customSupplies=[]){
   const source=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
-  return Object.fromEntries(SUPPLY_ITEMS.map(item=>{
+  return Object.fromEntries(supplyCatalog({customSupplies}).map(item=>{
     const entry=source[item.id]&&typeof source[item.id]==='object'?source[item.id]:{};
     const cost=Number(entry.packageCost),qty=Number(entry.units);
     const isDelivery=entry.isDelivery===true||entry.isDelivery==='true'||entry.isDelivery==='si';
