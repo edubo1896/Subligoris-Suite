@@ -1,8 +1,8 @@
-import {DEFAULT_CONFIG,SUPPLY_ITEMS} from '../data/defaults.js';
+import {DEFAULT_CONFIG,SUPPLY_ITEMS,DEFAULT_MERCHANDISE} from '../data/defaults.js';
 import {normalizeSupplySettings,parseSupplyEntry} from '../domain/supplies.js';
 
 export const NUMERIC_CONFIG_KEYS=Object.keys(DEFAULT_CONFIG).filter(k=>k!=='supplies');
-export function normalizeConfiguration(raw={}){
+export function normalizeConfiguration(raw={},merchandise=DEFAULT_MERCHANDISE){
   const obj=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
   const output={};
   for(const key of NUMERIC_CONFIG_KEYS){
@@ -11,10 +11,10 @@ export function normalizeConfiguration(raw={}){
   }
   output.reserve=Math.min(100,output.reserve);
   output.margin=Math.min(95,output.margin);
-  output.supplies=normalizeSupplySettings(obj.supplies);
+  output.supplies=normalizeSupplySettings(obj.supplies,new Set(merchandise.map(x=>x.id)));
   return output;
 }
-export function buildConfiguration(numeric,supplies){
+export function buildConfiguration(numeric,supplies,merchandise=DEFAULT_MERCHANDISE){
   const result={};
   for(const key of NUMERIC_CONFIG_KEYS){
     const text=String(numeric[key]??'').trim();
@@ -27,7 +27,11 @@ export function buildConfiguration(numeric,supplies){
   result.supplies={};
   for(const item of SUPPLY_ITEMS){
     const values=supplies[item.id]||{};
-    result.supplies[item.id]=parseSupplyEntry(values.packageCost,values.units,item.name);
+    const merchandiseId=String(values.merchandiseId||'mer_3d');
+    const merch=merchandise.find(m=>m.id===merchandiseId);
+    if(!merch||merch.active===false)throw new Error(`Selecciona una mercancía activa para ${item.name}.`);
+    const isDelivery=values.isDelivery===true||values.isDelivery==='true'||values.isDelivery==='si';
+    result.supplies[item.id]=parseSupplyEntry(values.packageCost,values.units,item.name,merchandiseId,isDelivery);
   }
   return result;
 }
