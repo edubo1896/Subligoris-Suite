@@ -159,6 +159,7 @@ test('metadatos de mercancía y entrega se guardan en los 13 insumos',()=>{
  const saved=buildConfiguration(numeric,entries,DEFAULT_MERCHANDISE);
  assert.equal(saved.supplies.imanes.merchandiseId,'mer_cricut');
  assert.equal(saved.supplies.bolsa_grande.isDelivery,true);
+ assert.equal(saved.supplies.bolsa_grande.merchandiseId,null);
  assert.equal(normalizeConfiguration(saved).supplies.bolsa_grande.units,200);
  assert.throws(()=>buildConfiguration(numeric,{...entries,imanes:{...entries.imanes,merchandiseId:'desconocido'}},DEFAULT_MERCHANDISE),/Mercancía/i);
 });
@@ -202,4 +203,41 @@ test('la cuota premium y la económica se limitan a márgenes válidos',()=>{
  assert.equal(q1.offers.economic.targetMargin,0);
  const q2=calculateQuote({grams:100,factor:1,hoursPerPlate:1,plates:1,piecesPerPlate:1},normalizeConfiguration({margin:95}));
  assert.equal(q2.offers.premium.targetMargin,95);
+});
+
+test('entrega global no conserva mercancía y no bloquea bajas de mercancía',()=>{
+ const deliveries=normalizeConfiguration({supplies:{switch:{packageCost:80,units:10,merchandiseId:'mer_cricut',isDelivery:true}}});
+ assert.equal(deliveries.supplies.switch.isDelivery,true);
+ assert.equal(deliveries.supplies.switch.merchandiseId,null);
+ const associated=merchandiseAssociationCount(deliveries,'mer_cricut');
+ assert.equal(associated,0);
+ const lines=quoteExtraLines(deliveries,{},'mer_3d').lines;
+ assert.equal(lines.find(x=>x.id==='switch').delivery,true);
+ assert.equal(lines.find(x=>x.id==='switch').unitCost,8);
+});
+
+test('Ajustes: mercancía es obligatoria solo para Extras, no para entregas',()=>{
+ const cfg=normalizeConfiguration({});
+ const numeric=Object.fromEntries(Object.keys(cfg).filter(k=>k!=='supplies').map(k=>[k,String(cfg[k])]));
+ const entries=Object.fromEntries(SUPPLY_ITEMS.map(x=>[x.id,{packageCost:'',units:'',merchandiseId:'mer_3d',isDelivery:false}]));
+ entries.imanes={packageCost:'100',units:'10',merchandiseId:'',isDelivery:true};
+ const delivered=buildConfiguration(numeric,entries,DEFAULT_MERCHANDISE);
+ assert.equal(delivered.supplies.imanes.merchandiseId,null);
+ assert.equal(delivered.supplies.imanes.isDelivery,true);
+ entries.imanes.isDelivery=false;
+ assert.throws(()=>buildConfiguration(numeric,entries,DEFAULT_MERCHANDISE),/mercancía activa/i);
+ entries.imanes.merchandiseId='mer_3d';
+ assert.equal(buildConfiguration(numeric,entries,DEFAULT_MERCHANDISE).supplies.imanes.merchandiseId,'mer_3d');
+});
+
+test('Extra sin costo puede seleccionarse pero se conserva como pendiente',()=>{
+ const cfg=normalizeConfiguration({});
+ const {lines}=quoteExtraLines(cfg,{switch:{selected:true,quantityPerPiece:2}});
+ const selected=lines.find(x=>x.id==='switch');
+ assert.equal(selected.selected,true);
+ assert.equal(selected.unitCost,null);
+ const q=calculateQuote({grams:10,factor:1,hoursPerPlate:1,plates:1,piecesPerPlate:2},cfg,lines);
+ const row=q.pricedExtras.find(x=>x.id==='switch');
+ assert.equal(row.units,4);
+ assert.equal(row.total,null);
 });
