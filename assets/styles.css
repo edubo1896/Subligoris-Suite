@@ -96,3 +96,11 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 .sale-detail-finance .table{min-width:490px}.sale-warning-list{margin:8px 0;padding-left:22px;color:#81591b;font-size:13px}.sale-warning-list li{margin:5px 0}.sales-preview{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:950px){.sales-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.sale-line-card .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.sale-line-card .field.span4{grid-column:1/-1}}
 @media(max-width:620px){.sales-kpis,.sales-preview{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sales-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.sales-filters .sales-search{grid-column:1/-1}.sale-line-card{padding:12px}.sale-line-card .formgrid{grid-template-columns:1fr}.sale-line-card .field.span2,.sale-line-card .field.span4{grid-column:1/-1}.sale-detail-grid{grid-template-columns:1fr}}
+
+/* v0.6.1 · Cuatro indicadores y seis filtros de ventas, adaptables a celular. */
+#ventas .sales-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+#ventas .sales-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+#ventas .sales-table{min-width:990px}
+#ventas .sales-table td:nth-child(3){min-width:160px;max-width:260px;overflow-wrap:anywhere}
+@media(max-width:950px){#ventas .sales-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){#ventas .sales-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#ventas .sales-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
