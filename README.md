@@ -1,64 +1,114 @@
-# SubliGoris Suite 3D · v0.4
+# SubliGoris Suite 3D · v0.5
 
-Suite de catálogo y cotizador 3D. Conserva la estética del Catálogo de Precios 3D y organiza el proyecto en capas basadas en **Clean Architecture**. No requiere base de datos y guarda los datos en `localStorage` por origen del navegador.
+Aplicación web estática, móvil y sin servidor para el catálogo de productos y la cotización de impresión 3D. Conserva el sistema visual de la versión 0.4.1, con separación por capas inspirada en **Clean Architecture**. Almacena información en `localStorage` y permite exportar/importar JSON.
 
-## Mejoras incorporadas en v0.4
+## Nuevas funciones v0.5
 
-- Cada producto permite **observaciones/dimensiones opcionales** (hasta 1,500 caracteres). Se guardan al crear o editar y se consultan mediante un **ícono ⓘ** al lado del nombre en el listado. Al pasar el cursor, enfocar con teclado o tocar en el celular, se muestra el texto en un tooltip. El CSV también incluye esta información.
-- La sección **Configuración** incorpora íconos ⓘ explicativos para cada parámetro del cotizador, con unidades de medida, instrucciones y ejemplos.
-- Se añadieron **13 bloques de insumos**: Imanes, Bolsa simple, Bolsa mediana, Bolsa grande, Argolla simple, Argolla de color, Switch, Vela, Caja chica, Caja mediana, Bolsa para playeras, Papel opalina y Papel fotográfico.
-- Cada bloque tiene dos campos: **costo total del paquete** (MXN) y **unidades incluidas** (entero positivo), además de un costo unitario calculado como `costo total / unidades`.
-- Los valores de insumos son opcionales. Para guardar, ambos campos de un insumo deben estar completos o ambos vacíos. El costo del paquete puede ser 0; la cantidad de unidades debe ser positiva si se capturó el paquete.
-- Los insumos se conservan en la configuración guardada y en los respaldos JSON, pero **todavía no se incluyen automáticamente en las cotizaciones** (se integrarán cuando exista selección de insumos por pieza/lote).
-- Se corrigió la comparación del filtro de temporada para que coincida exactamente con la seleccionada.
-- Conserva las reglas previas: precio de venta > 0, temporada opcional única, capitalización de productos, bloqueo de bajas de tipos con productos asociados, bajas lógicas con historial y motivo.
+### Cotizador 3D: datos por placa
+
+- **Tiempo de impresión por placa (h)** × **número de placas** = horas totales de máquina.
+- **Piezas por placa** × **número de placas** = piezas producidas en el lote.
+- **Gramaje estimado** = **total del lote** (no se multiplica por placas); soportes extra y purga se capturan también por lote en modo detallado.
+- Si las placas no son homogéneas (distintos tiempos o cantidades de piezas), cotízalas por separado.
+
+### Catálogo maestro «Mercancía»
+
+Por defecto existen tres opciones con identificadores estables:
+
+- `mer_3d`: Producto 3D
+- `mer_cricut`: Papelería (Cricut)
+- `mer_sublim`: Sublimación
+
+La pantalla Catálogos admite crear, renombrar, dar de baja lógicamente y reactivar mercancías. No permite dar de baja una mercancía si tiene insumos configurados, aun cuando el costo del insumo no se haya registrado. Para desactivarla, reasigna primero todos sus insumos en **Ajustes** y guarda la configuración.
+
+### Insumos por mercancía e insumos de entrega
+
+Los 13 insumos existentes conservan costo del paquete y unidades por paquete y añaden:
+
+- `merchandiseId`: mercancía a la que pertenecen. Los insumos de versiones antiguas se asignan a `mer_3d`.
+- `isDelivery`: **Sí** = insumo obligatorio para entrega en cualquier cotizador, independientemente de la mercancía; **No** = extra opcional solo del cotizador asociado.
+
+En **Cotizador 3D → Extras**:
+
+- Los insumos de **Producto 3D** que no sean de entrega se pueden seleccionar opcionalmente y se indica la **cantidad utilizada por pieza** (inicialmente 1). Su importe es `costo unitario × cantidad por pieza × número de piezas`.
+- Los insumos de **entrega** aparecen como elementos obligatorios, sin casilla para desactivarlos. Esta primera versión considera **una unidad de cada insumo de entrega por lote/pedido**. Su costo se agrega una sola vez al lote. No se duplican como opcionales.
+- Los opcionales sin costo de paquete configurado se muestran, pero no se pueden seleccionar. Si un insumo obligatorio de entrega no tiene costo configurado, la app avisa que la cotización está incompleta y **no muestra precios finales** para evitar cotizaciones subestimadas.
+- La reserva por fallos se calcula sobre producción (filamento, energía, desgaste, preparación, trabajo manual y costos detallados), **antes de sumar Extras y entrega**.
+
+### Tres propuestas de venta
+
+El porcentaje guardado en **Ajustes → Margen de venta** corresponde al **margen Recomendado** (utilidad / precio de venta), no a un recargo sobre el costo:
+
+- **Económico**: margen recomendado − 15 puntos porcentuales, con mínimo 0%.
+- **Recomendado**: margen configurado.
+- **Premium**: margen recomendado + 15 puntos porcentuales, con máximo 95%.
+
+Cada tarjeta muestra precio sugerido por pieza (redondeado hacia arriba al centavo), **utilidad por pieza** y **margen real aproximado**. No calcula impuestos, comisiones de venta ni envíos por separado: intégralos a los costos correspondientes antes de usar el resultado como cotización definitiva.
 
 ## Estructura por capas
 
 ```text
-index.html                          # Entrada web para GitHub Pages
-assets/styles.css                   # Diseño compartido de SubliGoris
-src/main.js                         # Bootstrap de presentación
-src/data/defaults.js                # Catálogos por defecto, IDs estables de insumos y claves
-src/data/seed-products.js           # Catálogo inicial de 140 registros
-src/domain/text.js                  # Capitalización y normalización
-src/domain/catalog.js               # Contratos/migración de productos y validaciones
-src/domain/quote.js                 # Cálculo puro del cotizador
-src/domain/supplies.js              # Costo unitario y validación de insumos
-src/application/catalog-service.js  # Casos de uso del catálogo
-src/application/configuration-service.js # Validación y armado de configuración
-src/infrastructure/local-storage.js # Persistencia y migración local
-src/presentation/app.js             # UI, DOM, formularios y eventos
-src/presentation/tooltips.js        # Tooltips de teclado, ratón y toque
-scripts/build-standalone.mjs        # Compilación a HTML portable
-package.json                        # Comandos de desarrollo
-tests/catalog.test.mjs              # Pruebas automatizadas del negocio
+index.html                             Entrada principal GitHub Pages
+assets/styles.css                      Sistema visual compartido
+src/main.js                            Punto de entrada de UI
+src/data/defaults.js                   Catálogos de fábrica, insumos e IDs de almacenamiento
+src/data/seed-products.js              Catálogo inicial
+src/domain/text.js                     Capitalización/normalización
+src/domain/catalog.js                  Entidades de producto, migraciones y validaciones
+src/domain/merchandise.js              Normalización y restricciones de mercancía [NUEVO]
+src/domain/supplies.js                 Validación y costo unitario de insumos
+src/domain/quote.js                    Cálculos puros y propuestas de precio
+src/application/catalog-service.js     Alta, edición y baja de productos, tipos y temporadas
+src/application/merchandise-service.js Casos de uso de mercancía [NUEVO]
+src/application/quote-service.js       Selección y clasificación de extras [NUEVO]
+src/application/configuration-service.js Configuración e insumos
+src/infrastructure/local-storage.js    Persistencia y compatibilidad con versiones previas
+src/presentation/app.js                Componentes, eventos, formularios y resultados
+src/presentation/tooltips.js           Tooltips accesibles
+scripts/build-standalone.mjs           Generador HTML autónomo
+package.json                           Scripts npm
+tests/catalog.test.mjs                 Pruebas funcionales del dominio
+tests/local-storage.test.mjs          Pruebas de persistencia y migración
+README.md                              Guía y decisiones de negocio
 ```
 
-Las dependencias de reglas de negocio no conocen DOM, eventos ni `localStorage`; el acoplamiento al navegador está en presentación e infraestructura. El estado y la migración se organizan para cambiar el almacenamiento por una base de datos después.
+`domain` y `application` no utilizan el DOM ni dependen de `localStorage`; la persistencia se concentra en `infrastructure` y los eventos/formularios en `presentation`. Es una estructura basada en los principios de Clean Architecture preparada para separar backend y frontend más adelante.
 
-## Para abrir la aplicación
+## Ejecutar
 
-- **Archivo HTML independiente:** utiliza el archivo `SubliGoris_Suite_3D_v0_4.html` entregado por separado; es el recomendado para abrir directamente en Chrome desde el móvil.
-- **Proyecto modular en GitHub Pages:** descomprime este ZIP en la raíz de tu repositorio y activa GitHub Pages en **Settings → Pages → Deploy from a branch → main / root**.
-- **Desarrollo local:** usa un servidor HTTP, por ejemplo `python -m http.server 8000`, y abre `http://localhost:8000`. El proyecto modular usa ES Modules y no debe abrirse directamente mediante `file://`.
+### Sin instalar nada
 
-## Respaldos y migración
+Descarga el archivo independiente `SubliGoris_Suite_3D_v0_5.html` y ábrelo con **Google Chrome**. Esta es la opción recomendada para probar desde un celular. No necesita internet ni archivos externos.
 
-- Clave v0.4 del catálogo: `sg_suite_3d_04`. Al no encontrarla, la aplicación busca automáticamente v0.3 (`sg_suite_3d_03`), v0.2 (`sg_suite_3d_02`) y v0.1 (`sg_suite_3d_01`), **si están dentro del mismo origen web**.
-- Configuración: sigue usando `sg_suite_costs_01`, con un nuevo objeto `supplies` de identificadores estables; los costos anteriores se preservan.
-- Si la nueva versión se abre desde un archivo local diferente, dominio distinto o navegador distinto, puede no acceder al almacenamiento de la versión previa. **Exporta un respaldo JSON desde la versión antigua e impórtalo en v0.4**.
-- La importación JSON **reemplaza** el catálogo de ese navegador y, cuando el respaldo trae configuración, también la configuración. Genera un respaldo previo para evitar pérdida de datos.
-- Las observaciones anteriores se mantienen si estaban como `notes`, `comments`, `comentarios` u `observaciones`; si no existían, quedan vacías.
-- No se realizan cambios en Google Sheets ni hay sincronización entre dispositivos.
+### Proyecto modular en GitHub Pages
 
-## Pruebas y compilación
+Descomprime el ZIP y publica su contenido desde la raíz de un repositorio en GitHub Pages. Sus recursos usan rutas relativas. Para desarrollo local se necesita un servidor HTTP, por ejemplo:
 
-Con Node.js 20 o superior:
+```bash
+python -m http.server 8000
+```
+
+Para ejecutar pruebas y compilar la versión independiente:
 
 ```bash
 npm test
 npm run build
 ```
 
-`npm test` cubre las reglas de catálogo y cotizador, las observaciones, validación de los 13 insumos, migraciones y costo unitario. `npm run build` genera `../SubliGoris_Suite_3D_v0_4.html` con los estilos y scripts integrados.
+Requiere Node.js 20 o superior. El generador crea `../SubliGoris_Suite_3D_v0_5.html` a partir de `index.html`, CSS y módulos JavaScript.
+
+## Persistencia y migración de datos
+
+- Nuevo catálogo: `sg_suite_3d_05`; búsqueda automática de `sg_suite_3d_04`, `sg_suite_3d_03`, `sg_suite_3d_02` y `sg_suite_3d_01`.
+- Configuración: `sg_suite_costs_05`; si todavía no existe, se lee `sg_suite_costs_01`.
+- Los registros anteriores, bajas lógicas, motivos, temporadas, observaciones, categorías y costos se conservan durante la normalización. Los nuevos campos de insumos se inicializan con mercancía `Producto 3D` y entrega `No`.
+- **Antes de importar o actualizar:** exporta un respaldo JSON de tu versión anterior. Archivos `file://` diferentes, dominios/navegadores distintos y perfiles de Chrome pueden no compartir los mismos datos. No hay sincronización con Google Sheets ni con GitHub.
+- Importar un JSON de respaldo sustituye los productos, tipos, temporadas y mercancías actuales. Si el archivo también trae configuración, la sustituye. Haz un respaldo antes para no perder tus cambios.
+- Los insumos no se agregan al catálogo de productos ni se convierten en pedidos; afectan únicamente la estimación del cotizador.
+
+## Verificaciones
+
+Ejecuta `npm test` para revisar migraciones, catálogo, bajas lógicas, insumos, costos y propuestas de precios. También se revisó la interfaz HTML independiente en Chromium usando una página de pruebas con almacenamiento local simulado, con navegación y escritura/lectura de la configuración y de mercancías.
+
+La base de datos aún no se ha conectado. A la fecha de esta versión, todo el almacenamiento es local y los precios de venta son estimaciones ajustables.
+[Uploading README.md…]()
