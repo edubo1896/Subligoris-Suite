@@ -78,3 +78,21 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 #deliveryextras{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 #deliveryextras .extra-card{background:#f2f9f8;border-color:#cfe4e0}
 @media(max-width:760px){.supply-management{grid-template-columns:1fr}.add-supply-form{flex-wrap:wrap}.add-supply-form .btn{width:100%}}
+
+/* v0.6 · Ventas y pedidos — misma identidad de la Suite */
+.sales-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0}
+.sales-kpis .stat{min-width:0}.sales-kpis .value{font-size:clamp(16px,2vw,23px);overflow-wrap:anywhere}
+.sales-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.sales-filters .sales-search{grid-column:span 2}.sales-table{min-width:970px}
+.sale-status{font-size:11px;display:inline-block;border-radius:8px;padding:5px 9px;font-weight:750;background:#edf5fa;color:#365b71;white-space:nowrap}
+.sale-status.paid{background:#e7f5ef;color:#1c7450}.sale-status.pending,.sale-status.partial{background:#fff3de;color:#916119}
+.sale-status.courtesy,.sale-status.review{background:#f0eafa;color:#704995}.sale-status.inactive{background:#f6eaee;color:#9c4655}
+.sale-lines{display:flex;flex-direction:column;gap:13px}.sale-line-card{border:1px solid #dae6ec;border-radius:14px;background:#fcfefe;padding:17px;min-width:0}
+.sale-line-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.sale-line-head h4{margin:0;font-size:15px;color:#295261}
+.sale-line-card .formgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.sale-line-card .field.span2{grid-column:span 2}.sale-line-card .field.span4{grid-column:1/-1}
+.sale-line-card .field input,.sale-line-card .field select{width:100%}.sale-line-total{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:12px;border-top:1px solid #e1eaef;padding-top:12px;font-size:13px}
+.sale-line-total strong{font-size:19px;color:#176963}.sale-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.sale-detail-grid .info{padding:13px;border:1px solid #e1e9ed;border-radius:10px;background:#fbfdfd}
+.sale-detail-grid .info small{display:block;color:#617581}.sale-detail-grid .info strong{display:block;font-size:16px;overflow-wrap:anywhere}.sale-detail-finance{margin:12px 0}
+.sale-detail-finance .table{min-width:490px}.sale-warning-list{margin:8px 0;padding-left:22px;color:#81591b;font-size:13px}.sale-warning-list li{margin:5px 0}.sales-preview{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:950px){.sales-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.sale-line-card .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.sale-line-card .field.span4{grid-column:1/-1}}
+@media(max-width:620px){.sales-kpis,.sales-preview{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sales-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.sales-filters .sales-search{grid-column:1/-1}.sale-line-card{padding:12px}.sale-line-card .formgrid{grid-template-columns:1fr}.sale-line-card .field.span2,.sale-line-card .field.span4{grid-column:1/-1}.sale-detail-grid{grid-template-columns:1fr}}
