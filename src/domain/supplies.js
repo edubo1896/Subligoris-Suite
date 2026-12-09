@@ -7,12 +7,13 @@ export function normalizeSupplySettings(raw,merchandiseIds=null){
   return Object.fromEntries(SUPPLY_ITEMS.map(item=>{
     const entry=source[item.id]&&typeof source[item.id]==='object'?source[item.id]:{};
     const cost=Number(entry.packageCost),qty=Number(entry.units);
+    const isDelivery=entry.isDelivery===true||entry.isDelivery==='true'||entry.isDelivery==='si';
     const requested=String(entry.merchandiseId||QUOTE_MERCHANDISE_ID);
-    const merchandiseId=merchandiseIds===null||merchandiseIds.has(requested)?requested:QUOTE_MERCHANDISE_ID;
+    const merchandiseId=isDelivery?null:(merchandiseIds===null||merchandiseIds.has(requested)?requested:QUOTE_MERCHANDISE_ID);
     return [item.id,{
       packageCost:entry.packageCost==null||entry.packageCost===''?null:Number.isFinite(cost)&&cost>=0?cost:null,
       units:entry.units==null||entry.units===''?null:Number.isSafeInteger(qty)&&qty>0?qty:null,
-      merchandiseId, isDelivery:entry.isDelivery===true||entry.isDelivery==='true'||entry.isDelivery==='si'
+      merchandiseId,isDelivery
     }];
   }));
 }
@@ -22,10 +23,13 @@ export function supplyUnitCost(entry){
 }
 export function parseSupplyEntry(costText,unitsText,name,merchandiseId=QUOTE_MERCHANDISE_ID,isDelivery=false){
   const a=String(costText??'').trim(),b=String(unitsText??'').trim();
-  if(a===''&&b==='')return {packageCost:null,units:null,merchandiseId,isDelivery:Boolean(isDelivery)};
+  const delivery=Boolean(isDelivery);
+  // Los insumos para entrega son globales: no dependen de una mercancía.
+  const assignedMerchandise=delivery?null:merchandiseId;
+  if(a===''&&b==='')return {packageCost:null,units:null,merchandiseId:assignedMerchandise,isDelivery:delivery};
   if(a===''||b==='')throw new Error(`Completa costo y unidades del paquete de ${name}, o deja ambos campos vacíos.`);
   const packageCost=Number(a),units=Number(b);
   if(!Number.isFinite(packageCost)||packageCost<0)throw new Error(`El costo del paquete de ${name} debe ser un número mayor o igual a cero.`);
   if(!Number.isSafeInteger(units)||units<=0)throw new Error(`Las unidades del paquete de ${name} deben ser un entero mayor que cero.`);
-  return {packageCost,units,merchandiseId,isDelivery:Boolean(isDelivery)};
+  return {packageCost,units,merchandiseId:assignedMerchandise,isDelivery:delivery};
 }
