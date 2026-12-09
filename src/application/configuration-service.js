@@ -27,10 +27,13 @@ export function buildConfiguration(numeric,supplies,merchandise=DEFAULT_MERCHAND
   result.supplies={};
   for(const item of SUPPLY_ITEMS){
     const values=supplies[item.id]||{};
-    const merchandiseId=String(values.merchandiseId||'mer_3d');
-    const merch=merchandise.find(m=>m.id===merchandiseId);
-    if(!merch||merch.active===false)throw new Error(`Selecciona una mercancía activa para ${item.name}.`);
     const isDelivery=values.isDelivery===true||values.isDelivery==='true'||values.isDelivery==='si';
+    // Una entrega global no necesita mercancía. Si es opcional, sí la requiere.
+    const merchandiseId=isDelivery?null:(values.merchandiseId===''?'':String(values.merchandiseId??'mer_3d'));
+    if(!isDelivery){
+      const merch=merchandise.find(m=>m.id===merchandiseId);
+      if(!merch||merch.active===false)throw new Error(`Selecciona una mercancía activa para ${item.name}.`);
+    }
     result.supplies[item.id]=parseSupplyEntry(values.packageCost,values.units,item.name,merchandiseId,isDelivery);
   }
   return result;
