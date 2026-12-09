@@ -1,5 +1,6 @@
-import {DEFAULT_CONFIG,SUPPLY_ITEMS,DEFAULT_MERCHANDISE} from '../data/defaults.js';
+import {DEFAULT_CONFIG,DEFAULT_MERCHANDISE} from '../data/defaults.js';
 import {normalizeSupplySettings,parseSupplyEntry} from '../domain/supplies.js';
+import {normalizeCustomSupplies,supplyCatalog} from '../domain/supply-catalog.js';
 
 export const NUMERIC_CONFIG_KEYS=Object.keys(DEFAULT_CONFIG).filter(k=>k!=='supplies');
 export function normalizeConfiguration(raw={},merchandise=DEFAULT_MERCHANDISE){
@@ -11,10 +12,11 @@ export function normalizeConfiguration(raw={},merchandise=DEFAULT_MERCHANDISE){
   }
   output.reserve=Math.min(100,output.reserve);
   output.margin=Math.min(95,output.margin);
-  output.supplies=normalizeSupplySettings(obj.supplies,new Set(merchandise.map(x=>x.id)));
+  output.customSupplies=normalizeCustomSupplies(obj.customSupplies);
+  output.supplies=normalizeSupplySettings(obj.supplies,new Set(merchandise.map(x=>x.id)),output.customSupplies);
   return output;
 }
-export function buildConfiguration(numeric,supplies,merchandise=DEFAULT_MERCHANDISE){
+export function buildConfiguration(numeric,supplies,merchandise=DEFAULT_MERCHANDISE,customSupplies=[]){
   const result={};
   for(const key of NUMERIC_CONFIG_KEYS){
     const text=String(numeric[key]??'').trim();
@@ -24,8 +26,9 @@ export function buildConfiguration(numeric,supplies,merchandise=DEFAULT_MERCHAND
     if(key==='margin'&&amount>95)throw new Error('El margen de venta no puede superar el 95%.');
     result[key]=amount;
   }
+  result.customSupplies=normalizeCustomSupplies(customSupplies);
   result.supplies={};
-  for(const item of SUPPLY_ITEMS){
+  for(const item of supplyCatalog(result)){
     const values=supplies[item.id]||{};
     const isDelivery=values.isDelivery===true||values.isDelivery==='true'||values.isDelivery==='si';
     // Una entrega global no necesita mercancía. Si es opcional, sí la requiere.
