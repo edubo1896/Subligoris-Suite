@@ -27,7 +27,7 @@ export function calculateQuote(input,config,extras=[]){
   const reserveCost=productionSubtotal*nonnegative(config.reserve)/100;
   let optionalExtrasCost=0,deliveryExtrasCost=0;
   const pricedExtras=extras.map(x=>{
-    const units=x.delivery?1:x.selected?pieces*positiveInt(x.quantityPerPiece):0;
+    const units=!x.selected?0:x.delivery?positiveInt(x.quantityPerLot):pieces*positiveInt(x.quantityPerPiece);
     const total=(x.unitCost===null||!Number.isFinite(x.unitCost))?null:units*x.unitCost;
     if(total!==null){if(x.delivery)deliveryExtrasCost+=total;else optionalExtrasCost+=total;}
     return {...x,units,total};
