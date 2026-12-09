@@ -213,9 +213,11 @@ function renderExtras(){
   const {lines}=quoteExtraLines(config,current,QUOTE_MERCHANDISE_ID);
   const optional=lines.filter(x=>!x.delivery),delivery=lines.filter(x=>x.delivery);
   $('optionalextras').innerHTML=optional.map(x=>{
-    const canSelect=x.unitCost!==null;
-    const checked=current[x.id]?.selected===true&&canSelect;
-    return `<div class="extra-card"><label class="extra-check"><input type="checkbox" data-extra-select="${html(x.id)}" ${checked?'checked':''} ${canSelect?'':'disabled'}> <strong>${html(x.name)}</strong></label><div class="hint">${canSelect?`Costo unitario: ${money(x.unitCost)}`:'Falta configurar costo y unidades en Ajustes'}</div><div class="field"><label for="extra-qty-${html(x.id)}">Unidades por pieza</label><input id="extra-qty-${html(x.id)}" type="number" min="1" step="1" value="${current[x.id]?.quantityPerPiece||1}" ${checked?'':'disabled'}></div><div class="extra-total" id="extra-total-${html(x.id)}">${canSelect?'No seleccionado':'Pendiente'}</div></div>`;
+    const hasCost=x.unitCost!==null;
+    const checked=current[x.id]?.selected===true;
+    // Siempre se puede marcar. Si falta precio, se señala como pendiente,
+    // y la cotización final se bloquea hasta completar Ajustes.
+    return `<div class="extra-card"><div class="extra-info"><label class="extra-check"><input type="checkbox" data-extra-select="${html(x.id)}" ${checked?'checked':''}> <strong>${html(x.name)}</strong></label><div class="hint">${hasCost?`Costo unitario: ${money(x.unitCost)}`:'Sin costo configurado; puedes seleccionarlo, pero deberás registrar el precio en Ajustes'}</div></div><div class="field"><label for="extra-qty-${html(x.id)}">Unidades por pieza</label><input id="extra-qty-${html(x.id)}" type="number" min="1" step="1" value="${current[x.id]?.quantityPerPiece||1}" ${checked?'':'disabled'}></div><div class="extra-total" id="extra-total-${html(x.id)}" aria-live="polite">${checked&&!hasCost?'Costo pendiente':'No seleccionado'}</div></div>`;
   }).join('')||'<p class="hint">No hay insumos opcionales clasificados como Producto 3D.</p>';
   $('deliveryextras').innerHTML=delivery.map(x=>`<div class="delivery-chip"><div><strong>✓ ${html(x.name)}</strong><div class="hint">Obligatorio · 1 unidad por lote</div></div><span>${x.unitCost===null?'<strong class="pending">Costo pendiente</strong>':`<strong>${money(x.unitCost)} / unidad</strong>`}</span></div>`).join('')||'<p class="hint">No hay insumos marcados como obligatorios para entrega.</p>';
   $('extraswarning').textContent=delivery.some(x=>x.unitCost===null)?'⚠ Hay insumos de entrega sin costo configurado. Completa sus datos en Ajustes para obtener precios finales.':'';
@@ -259,13 +261,19 @@ function calc(){
   result.pricedExtras.filter(x=>!x.delivery).forEach(x=>{const node=$(`extra-total-${x.id}`);if(node)node.textContent=x.units>0?`${x.units} unidad(es) · ${x.total===null?'Pendiente':money(x.total)}`:'No seleccionado'});
   $('details').textContent=`Material estimado: ${result.grams.toFixed(1)} g · ${result.plates} placa(s) · ${result.pieces} pieza(s) · ${val('colors')} color(es). La reserva se aplica a producción; los extras se agregan después. El modo rápido no detecta soportes ni purga por separado.`;
 }
-$('cotizador').addEventListener('input',event=>{
+// Delegación: los Extras se generan dinámicamente y deben responder a cambios
+// del checkbox tanto en Chrome de escritorio como en navegadores móviles.
+$('cotizador').addEventListener('change',event=>{
   if(event.target.matches('[data-extra-select]')){
-    const q=$(`extra-qty-${event.target.dataset.extraSelect}`);if(q)q.disabled=!event.target.checked;
+    const quantity=$(`extra-qty-${event.target.dataset.extraSelect}`);
+    if(quantity)quantity.disabled=!event.target.checked;
   }
   calc();
 });
-$('cotizador').addEventListener('change',calc);
+$('cotizador').addEventListener('input',event=>{
+  if(event.target.matches('[data-extra-select]'))return; // change controla las casillas.
+  calc();
+});
 const CONFIG_UI = [
   {id:'filament',label:'Filamento PLA ($/kg)',step:'.01',help:'Costo total de 1 kilogramo de filamento PLA, en pesos mexicanos. Ejemplo: si la bobina de 1 kg te costó $300, escribe 300.'},
   {id:'electricity',label:'Electricidad ($/h)',step:'.01',help:'Costo estimado de electricidad por cada hora de impresión, en MXN. Ejemplo: 0.50 representa cincuenta centavos por hora. No ingreses el importe total de la factura de luz.'},
@@ -277,33 +285,64 @@ const CONFIG_UI = [
   {id:'margin',label:'Margen de venta (%)',step:'.01',max:'95',help:'Porcentaje de margen que deseas obtener sobre el precio de venta, NO recargo sobre el costo. Escribe solo el número. Ejemplo: 50 significa vender al doble del costo estimado.'}
 ];
 function helpControl(text,label){return `<button class="help-icon" type="button" data-help="${html(text)}" aria-label="Ayuda: ${html(label)}" aria-describedby="suite-tooltip" aria-expanded="false">ⓘ</button>`}
+function syncSupplyDeliveryState(itemId){
+  const delivery=$(`supply-${itemId}-delivery`).value==='si';
+  const merchandise=$(`supply-${itemId}-merchandise`);
+  if(!merchandise)return;
+  if(delivery){
+    if(merchandise.value)merchandise.dataset.lastMerchandise=merchandise.value;
+    if(![...merchandise.options].some(opt=>opt.value==='')){
+      merchandise.add(new Option('No aplica · entrega global',''),0);
+    }
+    merchandise.value='';
+    merchandise.disabled=true;
+    merchandise.title='Este insumo se añadirá a todos los cotizadores. No necesita mercancía.';
+  }else{
+    merchandise.disabled=false;
+    const restore=merchandise.dataset.lastMerchandise||QUOTE_MERCHANDISE_ID;
+    const placeholder=[...merchandise.options].find(opt=>opt.value==='');
+    if(!merchandise.value&&[...merchandise.options].some(opt=>opt.value===restore))merchandise.value=restore;
+    else if(!merchandise.value)merchandise.value=QUOTE_MERCHANDISE_ID;
+    placeholder?.remove();
+    merchandise.title='Selecciona el cotizador al que pertenece este Extra opcional.';
+  }
+}
 function refreshSupplyMerchSelectors(){
   for(const item of SUPPLY_ITEMS){
     const element=$(`supply-${item.id}-merchandise`);
     if(!element)continue;
-    const current=element.value||config.supplies?.[item.id]?.merchandiseId||QUOTE_MERCHANDISE_ID;
+    const current=element.value||element.dataset.lastMerchandise||config.supplies?.[item.id]?.merchandiseId||QUOTE_MERCHANDISE_ID;
     const list=data.merchandise.filter(m=>m.active||m.id===current);
     element.innerHTML=list.map(m=>`<option value="${html(m.id)}">${html(m.name)}${m.active?'':' (inactiva)'}</option>`).join('');
     if([...element.options].some(o=>o.value===current))element.value=current;
+    syncSupplyDeliveryState(item.id);
   }
   regroupSupplyCards();
 }
 function regroupSupplyCards(){
   const groups=$('supplyfields');
-  for(const m of data.merchandise){
-    let section=$( `supply-group-${m.id}` );
-    if(!section){section=document.createElement('section');section.className='supply-group';section.id=`supply-group-${m.id}`;
-      section.innerHTML=`<h4>${html(m.name)}${m.active?'':' (inactiva)'}</h4><div class="supply-grid" data-supply-grid="${html(m.id)}"></div>`;
+  const globalId='entrega';
+  const sections=[{id:globalId,name:'Insumos para entrega · Todos los cotizadores',active:true},...data.merchandise];
+  for(const m of sections){
+    let section=$(`supply-group-${m.id}`);
+    if(!section){
+      section=document.createElement('section');section.className='supply-group';section.id=`supply-group-${m.id}`;
+      section.innerHTML=`<h4></h4><div class="supply-grid" data-supply-grid="${html(m.id)}"></div>`;
       groups.append(section);
-    }else section.querySelector('h4').textContent=m.name+(m.active?'':' (inactiva)');
+    }
+    section.querySelector('h4').textContent=m.name+(m.active?'':' (inactiva)');
   }
   for(const item of SUPPLY_ITEMS){
-    const merchId=$(`supply-${item.id}-merchandise`).value;
-    const grid=groups.querySelector(`[data-supply-grid="${CSS.escape(merchId)}"]`);
+    const delivery=$(`supply-${item.id}-delivery`).value==='si';
+    const id=delivery?globalId:$(`supply-${item.id}-merchandise`).value;
+    const grid=Array.from(groups.querySelectorAll('[data-supply-grid]')).find(x=>x.dataset.supplyGrid===id);
     const card=groups.querySelector(`[data-supply-card="${item.id}"]`);
     if(grid&&card&&card.parentElement!==grid)grid.append(card);
   }
-  groups.querySelectorAll('.supply-group').forEach(group=>{const grid=group.querySelector('.supply-grid');group.hidden=!grid||grid.children.length===0});
+  groups.querySelectorAll('.supply-group').forEach(group=>{
+    const grid=group.querySelector('.supply-grid');
+    group.hidden=!grid||grid.children.length===0;
+  });
 }
 function initializeConfigFields(){
   $('baseconfigfields').innerHTML=CONFIG_UI.map(entry=>`<div class="field"><div class="label-with-help"><label for="${entry.id}">${html(entry.label)}</label>${helpControl(entry.help,entry.label)}</div><input type="number" inputmode="decimal" id="${entry.id}" min="0" ${entry.max?`max="${entry.max}"`:''} step="${entry.step}" required></div>`).join('');
@@ -313,14 +352,21 @@ function initializeConfigFields(){
     const costHelp=`Ingresa el precio TOTAL pagado por un paquete de ${item.name}, en pesos mexicanos. Ejemplo: si el paquete completo costó $189, escribe 189; no el precio de una unidad.`;
     const unitsHelp=`Escribe la cantidad TOTAL de unidades que contiene un paquete de ${item.name}, usando un número entero positivo. Ejemplo: si el paquete trae 200 piezas, escribe 200. El costo unitario será costo del paquete ÷ unidades.`;
     return `<div class="supply-card" data-supply-card="${html(item.id)}"><h4>${html(item.name)}</h4><div class="formgrid">
+      <div class="field"><div class="label-with-help"><label for="${delivery}">¿Es insumo para entrega?</label>${helpControl('Sí: se añade obligatoriamente una unidad por lote a TODOS los cotizadores y Mercancía queda bloqueada. No: debes elegir la Mercancía para la que será un Extra opcional.', '¿Es insumo para entrega?')}</div><select id="${delivery}" data-supply-delivery="${html(item.id)}"><option value="no">No</option><option value="si">Sí</option></select></div>
+      <div class="field"><div class="label-with-help"><label for="${merch}">Mercancía</label>${helpControl('Solo se habilita cuando ¿Es insumo para entrega? está en No. Selecciona el cotizador que ofrecerá este insumo como Extra opcional.', 'Mercancía')}</div><select id="${merch}" data-supply-merchandise="${html(item.id)}"></select></div>
       <div class="field"><div class="label-with-help"><label for="${cost}">${html(costLabel)}</label>${helpControl(costHelp,costLabel)}</div><input id="${cost}" type="number" inputmode="decimal" min="0" step=".01" placeholder="Ej. 189" data-supply-input="${html(item.id)}"></div>
       <div class="field"><div class="label-with-help"><label for="${units}">${html(unitsLabel)}</label>${helpControl(unitsHelp,unitsLabel)}</div><input id="${units}" type="number" inputmode="numeric" min="1" step="1" placeholder="Ej. 200" data-supply-input="${html(item.id)}"></div>
-      <div class="field"><div class="label-with-help"><label for="${merch}">Mercancía</label>${helpControl('Asocia el insumo a un cotizador específico. Si además se marca para entrega, aparecerá obligatoriamente en todos los cotizadores, sin importar la mercancía.', 'Mercancía')}</div><select id="${merch}" data-supply-merchandise="${html(item.id)}"></select></div>
-      <div class="field"><div class="label-with-help"><label for="${delivery}">¿Es insumo para entrega?</label>${helpControl('Sí: uso obligatorio, 1 unidad por lote (pedido), en TODOS los cotizadores. No: Extra opcional solo del cotizador asociado a la mercancía. Si se marca Sí, no se duplica como opcional.', '¿Es insumo para entrega?')}</div><select id="${delivery}"><option value="no">No</option><option value="si">Sí</option></select></div>
       </div><div class="supply-cost">Costo por unidad: <strong id="supply-${item.id}-unit">Pendiente</strong></div></div>`;
   }).join('');
   $('supplyfields').addEventListener('input',event=>{const id=event.target.dataset.supplyInput;if(id)showUnitCost(id)});
-  $('supplyfields').addEventListener('change',event=>{if(event.target.dataset.supplyMerchandise)regroupSupplyCards()});
+  $('supplyfields').addEventListener('change',event=>{
+    if(event.target.dataset.supplyDelivery){
+      syncSupplyDeliveryState(event.target.dataset.supplyDelivery);
+      regroupSupplyCards();
+    }else if(event.target.dataset.supplyMerchandise){
+      regroupSupplyCards();
+    }
+  });
   refreshSupplyMerchSelectors();
   fillConfigurationFields();
 }
@@ -338,8 +384,14 @@ function fillConfigurationFields(){
     const entry=config.supplies?.[item.id]||{};
     $(`supply-${item.id}-cost`).value=entry.packageCost??'';
     $(`supply-${item.id}-units`).value=entry.units??'';
-    $(`supply-${item.id}-merchandise`).value=entry.merchandiseId||QUOTE_MERCHANDISE_ID;
+    // Primero restaura la mercancía histórica y después aplica la regla
+    // de bloqueo según ¿Es insumo para entrega?.
+    const merchandise=$(`supply-${item.id}-merchandise`);
+    merchandise.dataset.lastMerchandise=entry.merchandiseId||QUOTE_MERCHANDISE_ID;
+    merchandise.disabled=false;
+    merchandise.value=entry.merchandiseId||QUOTE_MERCHANDISE_ID;
     $(`supply-${item.id}-delivery`).value=entry.isDelivery?'si':'no';
+    syncSupplyDeliveryState(item.id);
     showUnitCost(item.id);
   });
   regroupSupplyCards();
