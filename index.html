@@ -10,7 +10,7 @@
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite 3D · v0.5.1</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite 3D · v0.5.2</span></div>
     <div class="eyebrow">Administración comercial</div>
     <h1>SubliGoris Suite</h1><p>Tu catálogo, categorías, temporadas y cotizaciones en un mismo lugar.</p>
   </div>
@@ -94,7 +94,7 @@
 </section>
 
 <section id="cotizador" hidden>
-  <div class="section-head"><div><h2 class="page-title">Cotizador 3D</h2><p class="subhead">Estimación por placa para tu Bambu Lab A1, con insumos opcionales y obligatorios.</p></div><span class="pill">Mercancía: Producto 3D</span></div>
+  <div class="section-head"><div><h2 class="page-title">Cotizador 3D</h2><p class="subhead">Estimación por placa para tu Bambu Lab A1, con Extras y Entrega seleccionables.</p></div><span class="pill">Mercancía: Producto 3D</span></div>
   <div class="panel"><div class="panel-head"><h3>Datos de impresión</h3><label class="inline small"><input type="checkbox" class="check" id="advanced"> Modo detallado</label></div>
     <div class="formgrid">
       <div class="field wide"><label for="quotename">Nombre o referencia</label><input id="quotename" placeholder="Ej. Figura personalizada"></div>
@@ -112,9 +112,11 @@
     <div class="quote-production-summary" id="productionsummary" aria-live="polite"></div>
     <div class="note">El tiempo y las piezas se calculan automáticamente para placas iguales. El gramaje, los soportes y la purga se capturan para el <strong>lote completo</strong>. Si las placas tienen tiempos o cantidades diferentes, cotízalas por separado para evitar estimaciones incorrectas.</div>
   </div>
-  <div class="panel"><div class="panel-head"><div><h3>Extras</h3><p class="hint">Marca cada Extra para incluirlo en la cotización. Los insumos de entrega se incluyen automáticamente por lote.</p></div></div>
-    <h4 class="subsection-title">Extras opcionales · Producto 3D</h4><div class="extras-grid" id="optionalextras"></div>
-    <h4 class="subsection-title">Insumos para entrega · Obligatorios</h4><div class="delivery-list" id="deliveryextras"></div>
+  <div class="panel"><div class="panel-head"><div><h3>Extras</h3><p class="hint">Insumos clasificados en Ajustes como Mercancía: Producto 3D. Marca los que realmente utilices por pieza.</p></div></div>
+    <div class="extras-grid" id="optionalextras"></div>
+  </div>
+  <div class="panel"><div class="panel-head"><div><h3>Entrega</h3><p class="hint">Insumos clasificados en Ajustes como «¿Es insumo para entrega? Sí». Selecciona solo los que incluya este pedido.</p></div></div>
+    <div class="extras-grid" id="deliveryextras"></div>
     <p class="hint" id="extraswarning"></p>
   </div>
   <div class="panel"><div class="panel-head"><h3>Resultado estimado</h3><span class="pill">MXN</span></div>
@@ -142,13 +144,17 @@
     <p class="foot">El margen se calcula sobre el precio de venta: precio = costo / (1 − margen). El tiempo de impresión se captura por placa en el cotizador; el trabajo manual se registra por lote.</p>
   </div>
   <div class="panel">
-    <div class="panel-head"><div><h3>Costos de insumos</h3><p class="hint">Clasifica cada insumo por mercancía, señala si es obligatorio para entrega y captura costo total y unidades del paquete.</p></div></div>
+    <div class="panel-head"><div><h3>Costos de insumos</h3><p class="hint">Clasifica cada insumo por mercancía o entrega, y registra el costo y las unidades de su paquete.</p></div></div>
+    <div class="supply-management">
+      <div class="field"><label for="supplyfilter">Filtrar por mercancía o insumos de entrega</label><select id="supplyfilter"><option value="all">Todas las mercancías e insumos</option></select></div>
+      <form id="add-supply-form" class="add-supply-form"><div class="field"><label for="new-supply-name">Nombre del nuevo insumo</label><input id="new-supply-name" maxlength="80" minlength="2" required placeholder="Ej. Argolla metálica de 25 mm"></div><button class="btn primary" type="submit">+ Agregar insumo</button></form>
+    </div>
     <div class="supply-sections" id="supplyfields"></div>
-    <p class="foot">Primero indica si el insumo es para entrega. Si eliges «Sí», la mercancía se bloquea y el insumo es obligatorio en todos los cotizadores. Si eliges «No», selecciona la mercancía que lo utilizará como Extra opcional. Guarda los cambios para aplicarlos al cotizador.</p>
+    <p class="foot">Primero indica si el insumo es para entrega. Si eliges «Sí», la mercancía se bloquea y el insumo aparece en la sección Entrega de todos los cotizadores. Si eliges «No», selecciona la mercancía que lo utilizará como Extra opcional. Guarda los cambios para aplicarlos al cotizador.</p>
   </div>
   <div class="panel">
     <div class="actions"><button class="btn primary" id="saveconfig" type="button">Guardar configuración</button><button class="btn secondary" id="exportjson" type="button">Exportar respaldo</button><label class="btn secondary" for="importjson" style="cursor:pointer">Importar respaldo</label><input id="importjson" type="file" accept="application/json" hidden></div>
-    <p class="foot">Los cambios se guardan al presionar «Guardar configuración». Los costos de insumos sin configurar no se inventan: una entrega obligatoria sin precio impedirá mostrar precios finales.</p>
+    <p class="foot">Los cambios se guardan al presionar «Guardar configuración». Solo los insumos seleccionados se incluyen en la cotización; si seleccionas uno sin precio configurado, el precio final quedará pendiente.</p>
   </div>
   <div class="note">Datos guardados únicamente en este navegador. No compartas el archivo de respaldo porque puede contener tus precios internos.</div>
 </section>
@@ -162,7 +168,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.5.1 · Sin conexión a Google Sheets · Datos guardados localmente</footer>
+<footer class="foot">SubliGoris Suite · v0.5.2 · Sin conexión a Google Sheets · Datos guardados localmente</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
