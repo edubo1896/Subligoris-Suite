@@ -10,7 +10,7 @@
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite 3D · v0.5</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite 3D · v0.5.1</span></div>
     <div class="eyebrow">Administración comercial</div>
     <h1>SubliGoris Suite</h1><p>Tu catálogo, categorías, temporadas y cotizaciones en un mismo lugar.</p>
   </div>
@@ -112,7 +112,7 @@
     <div class="quote-production-summary" id="productionsummary" aria-live="polite"></div>
     <div class="note">El tiempo y las piezas se calculan automáticamente para placas iguales. El gramaje, los soportes y la purga se capturan para el <strong>lote completo</strong>. Si las placas tienen tiempos o cantidades diferentes, cotízalas por separado para evitar estimaciones incorrectas.</div>
   </div>
-  <div class="panel"><div class="panel-head"><div><h3>Extras</h3><p class="hint">Extras de Producto 3D opcionales por pieza e insumos de entrega obligatorios por lote.</p></div></div>
+  <div class="panel"><div class="panel-head"><div><h3>Extras</h3><p class="hint">Marca cada Extra para incluirlo en la cotización. Los insumos de entrega se incluyen automáticamente por lote.</p></div></div>
     <h4 class="subsection-title">Extras opcionales · Producto 3D</h4><div class="extras-grid" id="optionalextras"></div>
     <h4 class="subsection-title">Insumos para entrega · Obligatorios</h4><div class="delivery-list" id="deliveryextras"></div>
     <p class="hint" id="extraswarning"></p>
@@ -143,8 +143,8 @@
   </div>
   <div class="panel">
     <div class="panel-head"><div><h3>Costos de insumos</h3><p class="hint">Clasifica cada insumo por mercancía, señala si es obligatorio para entrega y captura costo total y unidades del paquete.</p></div></div>
-    <div class="supply-grid" id="supplyfields"></div>
-    <p class="foot">Estos costos unitarios quedan guardados para usarlos en módulos posteriores. Los insumos seleccionados para Producto 3D y todos los marcados para entrega se incluyen en el cotizador de forma automática.</p>
+    <div class="supply-sections" id="supplyfields"></div>
+    <p class="foot">Primero indica si el insumo es para entrega. Si eliges «Sí», la mercancía se bloquea y el insumo es obligatorio en todos los cotizadores. Si eliges «No», selecciona la mercancía que lo utilizará como Extra opcional. Guarda los cambios para aplicarlos al cotizador.</p>
   </div>
   <div class="panel">
     <div class="actions"><button class="btn primary" id="saveconfig" type="button">Guardar configuración</button><button class="btn secondary" id="exportjson" type="button">Exportar respaldo</button><label class="btn secondary" for="importjson" style="cursor:pointer">Importar respaldo</label><input id="importjson" type="file" accept="application/json" hidden></div>
@@ -162,7 +162,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.5 · Sin conexión a Google Sheets · Datos guardados localmente</footer>
+<footer class="foot">SubliGoris Suite · v0.5.1 · Sin conexión a Google Sheets · Datos guardados localmente</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
