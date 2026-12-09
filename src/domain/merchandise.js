@@ -9,7 +9,9 @@ export function normalizeMerchandise(raw){
   }));
 }
 export function merchandiseAssociationCount(config,id){
-  return Object.values(config.supplies||{}).filter(entry=>entry?.merchandiseId===id).length;
+  // Los insumos para entrega se muestran en todos los cotizadores y no atan
+  // su historial a una mercancía, incluso si vienen de un respaldo antiguo.
+  return Object.values(config.supplies||{}).filter(entry=>entry?.isDelivery!==true&&entry?.merchandiseId===id).length;
 }
 export function assertMerchandiseCanDeactivate(config,id){
   const count=merchandiseAssociationCount(config,id);
