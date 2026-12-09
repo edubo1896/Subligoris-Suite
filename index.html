@@ -10,7 +10,7 @@
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite 3D · v0.4</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite 3D · v0.5</span></div>
     <div class="eyebrow">Administración comercial</div>
     <h1>SubliGoris Suite</h1><p>Tu catálogo, categorías, temporadas y cotizaciones en un mismo lugar.</p>
   </div>
@@ -29,7 +29,7 @@
   <div class="hero"><div class="eyebrow">Taller 3D</div><h2>Una sola plataforma.<br>Más control de tus productos.</h2><p>Consulta precios, administra tipos y temporadas, realiza cotizaciones y conserva un historial de bajas.</p><button class="btn primary inverse" data-go="catalogo" type="button">Explorar catálogo</button></div>
   <div class="tiles">
     <button class="tile" data-go="catalogo" type="button"><span class="tile-icon">▦</span><strong>Catálogo de precios</strong><small>Precios, ganancias, temporadas y bajas lógicas.</small></button>
-    <button class="tile" data-go="catalogos" type="button"><span class="tile-icon">≡</span><strong>Catálogos maestros</strong><small>Administra tipos de producto y temporadas.</small></button>
+    <button class="tile" data-go="catalogos" type="button"><span class="tile-icon">≡</span><strong>Catálogos maestros</strong><small>Administra tipos de producto, temporadas y mercancías.</small></button>
     <button class="tile" data-go="cotizador" type="button"><span class="tile-icon">◈</span><strong>Cotizador 3D</strong><small>Estima material, energía, desgaste y precio de venta.</small></button>
   </div>
   <div class="panel"><div class="panel-head"><h2>Resumen del catálogo</h2><span class="hint">Guardado en este navegador</span></div><div class="stats"><div class="stat"><span class="name">Productos activos</span><strong class="value" id="homeactive">—</strong></div><div class="stat"><span class="name">Productos dados de baja</span><strong class="value" id="homeinactive">—</strong></div><div class="stat"><span class="name">Temporadas activas</span><strong class="value" id="homeseasons">—</strong></div></div></div>
@@ -70,8 +70,8 @@
 </section>
 
 <section id="catalogos" hidden>
-  <div class="section-head"><div><h2 class="page-title">Catálogos maestros</h2><p class="subhead">Administra tipos de producto y temporadas sin borrar información histórica.</p></div></div>
-  <div class="subnav" role="group" aria-label="Elegir catálogo"><button class="active" data-master="types" type="button">Tipos de producto</button><button data-master="seasons" type="button">Temporada</button></div>
+  <div class="section-head"><div><h2 class="page-title">Catálogos maestros</h2><p class="subhead">Administra tipos de producto, temporadas y mercancías sin borrar información histórica.</p></div></div>
+  <div class="subnav" role="group" aria-label="Elegir catálogo"><button class="active" data-master="types" type="button">Tipos de producto</button><button data-master="seasons" type="button">Temporada</button><button data-master="merchandise" type="button">Mercancía</button></div>
   <div id="typespanel">
     <div class="panel"><div class="panel-head"><div><h3 id="typeformheading">Nuevo tipo de producto</h3><p class="hint">Si renombras un tipo, sus productos conservarán la asociación automáticamente.</p></div></div>
       <form id="typeform" class="master-form"><div class="field"><label for="typename">Nombre del tipo *</label><input required minlength="2" maxlength="80" id="typename" placeholder="Ej. Figuras Articuladas"></div><button class="btn primary" id="typeformsubmit" type="submit">Crear tipo</button><button class="btn" id="typecancel" type="button" hidden>Cancelar edición</button></form>
@@ -84,9 +84,54 @@
     </div>
     <div class="panel"><div class="panel-head"><h3>Temporadas registradas</h3><label class="inline hint"><input type="checkbox" id="showinactiveseasons" checked> Mostrar inactivas</label></div><div class="scroll"><table class="table master-table"><thead><tr><th>Temporada</th><th>Productos etiquetados</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody id="seasontable"></tbody></table></div></div>
   </div>
+  <div id="merchandisepanel" hidden>
+    <div class="panel"><div class="panel-head"><div><h3 id="merchformheading">Nueva mercancía</h3><p class="hint">Mercancías iniciales: Producto 3D, Papelería (Cricut) y Sublimación. Reasigna los insumos antes de dar de baja una mercancía.</p></div></div>
+      <form id="merchform" class="master-form"><div class="field"><label for="merchname">Nombre de la mercancía *</label><input id="merchname" required minlength="2" maxlength="80" placeholder="Ej. Bordado"></div><button class="btn primary" id="merchformsubmit" type="submit">Crear mercancía</button><button class="btn" id="merchcancel" type="button" hidden>Cancelar edición</button></form>
+    </div>
+    <div class="panel"><div class="panel-head"><h3>Mercancías registradas</h3><label class="inline hint"><input type="checkbox" id="showinactivemerchandise" checked> Mostrar inactivas</label></div><div class="scroll"><table class="table master-table"><thead><tr><th>Mercancía</th><th>Insumos asociados</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody id="merchtable"></tbody></table></div></div>
+  </div>
+
 </section>
 
-<section id="cotizador" hidden><h1>Cotizador 3D</h1><p class="muted">Estimación editable para tu Bambu Lab A1. Los valores iniciales son configurables.</p><div class="panel"><div class="row"><h3>Datos de impresión</h3><label class="inline small"><input type="checkbox" class="check" id="advanced"> Modo detallado</label></div><div class="formgrid"><div class="field wide"><label>Nombre o referencia</label><input id="quotename" placeholder="Ej. Figura personalizada"></div><div class="field"><label>Gramaje estimado de la app (g)</label><input id="grams" type="number" min="0" step=".01" value="100"></div><div class="field"><label>Tiempo por lote (horas)</label><input id="hours" type="number" min="0" step=".1" value="5"></div><div class="field"><label>Número de placas</label><input id="plates" type="number" min="1" step="1" value="1"></div><div class="field"><label>Piezas obtenidas en el lote</label><input id="pieces" type="number" min="1" step="1" value="1"></div><div class="field"><label>Colores</label><input id="colors" type="number" min="1" step="1" value="1"></div><div class="field"><label>Factor para estimación móvil</label><select id="factor"><option value="1">×1 — gramaje completo</option><option value="1.5">×1.5 — estimación</option><option value="2">×2 — estimación</option><option value="3">×3 — conservador</option></select></div><div class="field detail hide"><label>Soportes extra (g)</label><input id="supports" type="number" min="0" step=".1" value="0"></div><div class="field detail hide"><label>Purga + torre extra (g)</label><input id="purge" type="number" min="0" step=".1" value="0"></div><div class="field detail hide"><label>Modelado adicional (MXN/lote)</label><input id="modeling" type="number" min="0" step="1" value="0"></div><div class="field detail hide"><label>Empaque adicional (MXN/lote)</label><input id="packaging" type="number" min="0" step="1" value="0"></div></div><div class="note" id="tip">El factor multiplica el gramaje estimado completo. Si introduces soportes o purga por separado, utiliza ×1 para evitar contarlos dos veces.</div></div><div class="panel"><div class="row"><h3>Resultado estimado</h3><span class="pill">MXN</span></div><div class="result"><small>Costo total del lote (incluye reserva)</small><div class="amount" id="cost">—</div><div class="breakdown"><div><small>Costo por pieza</small><strong id="unitcost">—</strong></div><div><small>Venta recomendada por pieza</small><strong id="sale">—</strong></div><div><small>Utilidad estimada por pieza</small><strong id="profit">—</strong></div></div></div><p class="foot" id="details"></p></div></section>
+<section id="cotizador" hidden>
+  <div class="section-head"><div><h2 class="page-title">Cotizador 3D</h2><p class="subhead">Estimación por placa para tu Bambu Lab A1, con insumos opcionales y obligatorios.</p></div><span class="pill">Mercancía: Producto 3D</span></div>
+  <div class="panel"><div class="panel-head"><h3>Datos de impresión</h3><label class="inline small"><input type="checkbox" class="check" id="advanced"> Modo detallado</label></div>
+    <div class="formgrid">
+      <div class="field wide"><label for="quotename">Nombre o referencia</label><input id="quotename" placeholder="Ej. Figura personalizada"></div>
+      <div class="field"><label for="grams">Gramaje estimado del lote completo (g)</label><input id="grams" type="number" min="0" step=".01" value="100"><span class="hint">Suma todas las placas. No se multiplica por el número de placas.</span></div>
+      <div class="field"><label for="hoursPerPlate">Tiempo de impresión por placa (horas)</label><input id="hoursPerPlate" type="number" min="0" step=".1" value="5"><span class="hint">Horas decimales: 4.5 = 4 h 30 min.</span></div>
+      <div class="field"><label for="plates">Número de placas</label><input id="plates" type="number" min="1" step="1" value="1"></div>
+      <div class="field"><label for="piecesPerPlate">Piezas por placa</label><input id="piecesPerPlate" type="number" min="1" step="1" value="1"></div>
+      <div class="field"><label for="colors">Colores</label><input id="colors" type="number" min="1" step="1" value="1"></div>
+      <div class="field"><label for="factor">Factor para estimación móvil</label><select id="factor"><option value="1">×1 — gramaje completo</option><option value="1.5">×1.5 — estimación</option><option value="2">×2 — estimación</option><option value="3">×3 — conservador</option></select></div>
+      <div class="field detail hide"><label for="supports">Soportes extra del lote (g)</label><input id="supports" type="number" min="0" step=".1" value="0"></div>
+      <div class="field detail hide"><label for="purge">Purga + torre extra del lote (g)</label><input id="purge" type="number" min="0" step=".1" value="0"></div>
+      <div class="field detail hide"><label for="modeling">Modelado adicional (MXN/lote)</label><input id="modeling" type="number" min="0" step="1" value="0"></div>
+      <div class="field detail hide"><label for="packaging">Empaque adicional (MXN/lote)</label><input id="packaging" type="number" min="0" step="1" value="0"></div>
+    </div>
+    <div class="quote-production-summary" id="productionsummary" aria-live="polite"></div>
+    <div class="note">El tiempo y las piezas se calculan automáticamente para placas iguales. El gramaje, los soportes y la purga se capturan para el <strong>lote completo</strong>. Si las placas tienen tiempos o cantidades diferentes, cotízalas por separado para evitar estimaciones incorrectas.</div>
+  </div>
+  <div class="panel"><div class="panel-head"><div><h3>Extras</h3><p class="hint">Extras de Producto 3D opcionales por pieza e insumos de entrega obligatorios por lote.</p></div></div>
+    <h4 class="subsection-title">Extras opcionales · Producto 3D</h4><div class="extras-grid" id="optionalextras"></div>
+    <h4 class="subsection-title">Insumos para entrega · Obligatorios</h4><div class="delivery-list" id="deliveryextras"></div>
+    <p class="hint" id="extraswarning"></p>
+  </div>
+  <div class="panel"><div class="panel-head"><h3>Resultado estimado</h3><span class="pill">MXN</span></div>
+    <div class="result"><small>Costo total del lote (incluye reserva y extras)</small><div class="amount" id="cost">—</div><div class="breakdown breakdown-compact"><div><small>Costo por pieza</small><strong id="unitcost">—</strong></div><div><small>Tiempo total</small><strong id="totaltime">—</strong></div><div><small>Piezas totales</small><strong id="totalpieces">—</strong></div></div></div>
+    <div id="quoteproblem" class="note" hidden></div>
+    <h4 class="subsection-title">Tres precios de venta sugeridos por pieza</h4>
+    <div class="offers">
+      <div class="offer"><span class="offer-name">Costo Económico</span><strong id="sale-economic">—</strong><span id="profit-economic" class="offer-profit">—</span><span id="margin-economic" class="hint">—</span></div>
+      <div class="offer featured"><span class="offer-name">Costo Recomendado</span><strong id="sale-recommended">—</strong><span id="profit-recommended" class="offer-profit">—</span><span id="margin-recommended" class="hint">—</span></div>
+      <div class="offer"><span class="offer-name">Costo Premium</span><strong id="sale-premium">—</strong><span id="profit-premium" class="offer-profit">—</span><span id="margin-premium" class="hint">—</span></div>
+    </div>
+    <p class="hint">El margen recomendado se configura en Ajustes. Económico usa 15 puntos porcentuales menos y Premium 15 puntos más (mínimo 0%, máximo 95%). El porcentaje es utilidad sobre el precio de venta, no recargo sobre el costo.</p>
+    <h4 class="subsection-title">Desglose de costos del lote</h4>
+    <div class="scroll quote-scroll"><table class="table"><thead><tr><th>Concepto</th><th class="num">Costo del lote</th></tr></thead><tbody id="quotebreakdown"></tbody></table></div>
+    <p class="foot" id="details"></p>
+  </div>
+</section>
 
 <section id="ajustes" hidden>
   <h1>Configuración</h1>
@@ -94,16 +139,16 @@
   <div class="panel">
     <div class="panel-head"><div><h3>Parámetros del cotizador</h3><p class="hint">Valores por lote y por unidad de medida, según se indica en cada campo.</p></div></div>
     <div class="formgrid" id="baseconfigfields"></div>
-    <p class="foot">El margen se calcula sobre el precio de venta: precio = costo / (1 − margen). Las horas de impresión corresponden al lote completo; el trabajo manual se registra por separado.</p>
+    <p class="foot">El margen se calcula sobre el precio de venta: precio = costo / (1 − margen). El tiempo de impresión se captura por placa en el cotizador; el trabajo manual se registra por lote.</p>
   </div>
   <div class="panel">
-    <div class="panel-head"><div><h3>Costos de insumos</h3><p class="hint">Captura el precio total del paquete y cuántas unidades incluye. El costo unitario se calcula automáticamente. Puedes dejar ambos campos vacíos si aún no conoces los valores.</p></div></div>
+    <div class="panel-head"><div><h3>Costos de insumos</h3><p class="hint">Clasifica cada insumo por mercancía, señala si es obligatorio para entrega y captura costo total y unidades del paquete.</p></div></div>
     <div class="supply-grid" id="supplyfields"></div>
-    <p class="foot">Estos costos unitarios quedan guardados para usarlos en módulos posteriores. Por ahora, no se suman automáticamente al costo del cotizador.</p>
+    <p class="foot">Estos costos unitarios quedan guardados para usarlos en módulos posteriores. Los insumos seleccionados para Producto 3D y todos los marcados para entrega se incluyen en el cotizador de forma automática.</p>
   </div>
   <div class="panel">
     <div class="actions"><button class="btn primary" id="saveconfig" type="button">Guardar configuración</button><button class="btn secondary" id="exportjson" type="button">Exportar respaldo</button><label class="btn secondary" for="importjson" style="cursor:pointer">Importar respaldo</label><input id="importjson" type="file" accept="application/json" hidden></div>
-    <p class="foot">Los cambios se guardan al presionar «Guardar configuración».</p>
+    <p class="foot">Los cambios se guardan al presionar «Guardar configuración». Los costos de insumos sin configurar no se inventan: una entrega obligatoria sin precio impedirá mostrar precios finales.</p>
   </div>
   <div class="note">Datos guardados únicamente en este navegador. No compartas el archivo de respaldo porque puede contener tus precios internos.</div>
 </section>
@@ -117,7 +162,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.4 · Sin conexión a Google Sheets · Datos guardados localmente</footer>
+<footer class="foot">SubliGoris Suite · v0.5 · Sin conexión a Google Sheets · Datos guardados localmente</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
