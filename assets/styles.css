@@ -69,3 +69,12 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 .extra-total{text-align:right;margin:0;overflow-wrap:anywhere}
 @media(max-width:760px){.supply-card .formgrid{grid-template-columns:1fr}.extra-card{grid-template-columns:1fr;gap:10px}.extra-total{text-align:left}}
 
+
+/* v0.5.2 · Extras y Entrega seleccionables; filtros y alta de insumos */
+.supply-management{display:grid;grid-template-columns:minmax(220px,1fr) minmax(280px,1.8fr);gap:16px;align-items:end;border:1px solid #deeaee;border-radius:13px;background:#f8fbfc;padding:15px;margin:12px 0 18px}
+.add-supply-form{display:flex;align-items:flex-end;gap:10px;min-width:0}
+.add-supply-form .field{flex:1;min-width:150px}
+.add-supply-form .btn{min-height:42px;white-space:nowrap}
+#deliveryextras{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#deliveryextras .extra-card{background:#f2f9f8;border-color:#cfe4e0}
+@media(max-width:760px){.supply-management{grid-template-columns:1fr}.add-supply-form{flex-wrap:wrap}.add-supply-form .btn{width:100%}}
