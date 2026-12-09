@@ -52,4 +52,20 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 .quote-scroll{max-height:none}
 .quote-scroll .table{min-width:340px}
 .breakdown-total{background:#eaf7f5;font-weight:800;color:#145d56}
-@media(max-width:720px){.offers{grid-template-columns:1fr}.offer{gap:5px}.extras-grid,.delivery-list{grid-template-columns:1fr}}
+@media(max-width:720px){.offers{grid-template-columns:1fr}.offer{gap:5px}.delivery-list{grid-template-columns:1fr}}
+
+/* v0.5.1 · Secciones de insumos a ancho completo, orden y comportamiento de entrega. */
+.supply-sections{display:flex;flex-direction:column;gap:20px;width:100%;min-width:0}
+.supply-sections>.supply-group{margin:0;border-top:1px solid #e3ebef;padding-top:17px;width:100%;min-width:0}
+.supply-group>.supply-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%}
+.supply-card{width:100%;max-width:none}
+.supply-card .formgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.field select:disabled{background:#edf1f5;color:#72808e;cursor:not-allowed;opacity:1}
+.extras-grid{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:12px}
+.extra-card{display:grid;grid-template-columns:minmax(0,2fr) minmax(130px,1fr) minmax(140px,1fr);gap:16px;align-items:center;width:100%}
+.extra-card .field{margin:0;max-width:none}
+.extra-info{min-width:0}
+.extra-info .hint{margin-top:5px}
+.extra-total{text-align:right;margin:0;overflow-wrap:anywhere}
+@media(max-width:760px){.supply-card .formgrid{grid-template-columns:1fr}.extra-card{grid-template-columns:1fr;gap:10px}.extra-total{text-align:left}}
+
