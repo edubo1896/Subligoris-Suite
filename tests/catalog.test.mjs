@@ -4,7 +4,10 @@ import {titleCase} from '../src/domain/text.js';
 import {normalizeData,assertPrice,assertTypeCanDeactivate,productSeasonId} from '../src/domain/catalog.js';
 import {saveProduct,upsertMaster,deactivate,reactivate,setSeasonForProducts} from '../src/application/catalog-service.js';
 import {calculateQuote} from '../src/domain/quote.js';
-import {SUPPLY_ITEMS} from '../src/data/defaults.js';
+import {SUPPLY_ITEMS,DEFAULT_MERCHANDISE} from '../src/data/defaults.js';
+import {quoteExtraLines} from '../src/application/quote-service.js';
+import {upsertMerchandise,deactivateMerchandise,reactivateMerchandise} from '../src/application/merchandise-service.js';
+import {merchandiseAssociationCount} from '../src/domain/merchandise.js';
 import {supplyUnitCost,parseSupplyEntry,normalizeSupplySettings} from '../src/domain/supplies.js';
 import {buildConfiguration,normalizeConfiguration} from '../src/application/configuration-service.js';
 
@@ -49,7 +52,7 @@ test('baja lógica de producto mantiene el registro, fecha, motivo e historial',
 });
 test('importación de v0.2 asigna la primera temporada y conserva referencia histórica a las otras',()=>{
  const d=normalizeData({schemaVersion:2, products:[{id:'old1',name:'Navidad',cat:'Decoración',price:100,seasonIds:['season_1','season_2'],history:[]} ]});
- assert.equal(d.schemaVersion,4);assert.equal(productSeasonId(d.products[0]),'season_1');
+ assert.equal(d.schemaVersion,5);assert.equal(productSeasonId(d.products[0]),'season_1');
  assert.deepEqual(d.products[0].seasonIds,['season_1']);
  assert.deepEqual(d.products[0].legacySeasonIds,['season_1','season_2']);
 });
@@ -94,7 +97,7 @@ test('se incluyen exactamente los 13 insumos solicitados',()=>{
 
 test('costo unitario de insumos y validación de pares de valores',()=>{
  assert.equal(supplyUnitCost(parseSupplyEntry('189','200','Bolsa grande')),0.945);
- assert.deepEqual(parseSupplyEntry('','','Imanes'),{packageCost:null,units:null});
+ assert.deepEqual(parseSupplyEntry('','','Imanes'),{packageCost:null,units:null,merchandiseId:'mer_3d',isDelivery:false});
  assert.equal(supplyUnitCost({packageCost:null,units:null}),null);
  for(const [cost,units] of [['189',''],['','10'],['100','0'],['-1','20'],['100','1.5'],['abc','20']]){
    assert.throws(()=>parseSupplyEntry(cost,units,'Imanes'));
@@ -122,4 +125,81 @@ test('normalización de insumos ignora registros inválidos o ajenos',()=>{
  assert.equal(n.imanes.units,200);
  assert.equal(n.switch.packageCost,null);
  assert.equal(n.switch.units,null);
+});
+
+
+test('migración desde v0.4 crea tres mercancías y asigna insumos antiguos a Producto 3D',()=>{
+ const d=normalizeData({schemaVersion:4,products:[{name:'Llavero Ham',cat:'Llaveros',price:80}]});
+ assert.deepEqual(d.merchandise.map(m=>m.name),['Producto 3D','Papelería (Cricut)','Sublimación']);
+ const c=normalizeConfiguration({supplies:{imanes:{packageCost:100,units:20}}},d.merchandise);
+ assert.equal(c.supplies.imanes.merchandiseId,'mer_3d');
+ assert.equal(c.supplies.imanes.isDelivery,false);
+ assert.equal(c.supplies.imanes.packageCost,100);
+});
+
+test('alta, edición, baja lógica y reactivación de mercancía con protección por asociación',()=>{
+ const d=mk(),config=normalizeConfiguration({},d.merchandise);
+ const m=upsertMerchandise(d,{name:'Calcomanías'});
+ assert.equal(m.name,'Calcomanías');
+ assert.equal(upsertMerchandise(d,{id:m.id,name:'Viniles'}).name,'Viniles');
+ assert.throws(()=>upsertMerchandise(d,{name:'Producto 3D'}),/existe/i);
+ assert.equal(merchandiseAssociationCount(config,'mer_3d'),13);
+ assert.throws(()=>deactivateMerchandise(d,config,'mer_3d','Quedó obsoleta'),/asociado/i);
+ deactivateMerchandise(d,config,m.id,'Ya no se utiliza');
+ assert.equal(m.active,false);assert.equal(m.deletionReason,'Ya no se utiliza');
+ reactivateMerchandise(d,m.id);assert.equal(m.active,true);assert.equal(m.history.at(-1).action,'reactivate');
+});
+
+test('metadatos de mercancía y entrega se guardan en los 13 insumos',()=>{
+ const cfg=normalizeConfiguration({filament:300});
+ const numeric=Object.fromEntries(Object.keys(cfg).filter(k=>k!=='supplies').map(k=>[k,String(cfg[k])]));
+ const entries=Object.fromEntries(SUPPLY_ITEMS.map(x=>[x.id,{packageCost:'',units:'',merchandiseId:'mer_3d',isDelivery:false}]));
+ entries.imanes={packageCost:'120',units:'12',merchandiseId:'mer_cricut',isDelivery:false};
+ entries.bolsa_grande={packageCost:'189',units:'200',merchandiseId:'mer_sublim',isDelivery:'si'};
+ const saved=buildConfiguration(numeric,entries,DEFAULT_MERCHANDISE);
+ assert.equal(saved.supplies.imanes.merchandiseId,'mer_cricut');
+ assert.equal(saved.supplies.bolsa_grande.isDelivery,true);
+ assert.equal(normalizeConfiguration(saved).supplies.bolsa_grande.units,200);
+ assert.throws(()=>buildConfiguration(numeric,{...entries,imanes:{...entries.imanes,merchandiseId:'desconocido'}},DEFAULT_MERCHANDISE),/Mercancía/i);
+});
+
+test('extras opcionales son por pieza; entrega obligatoria es una vez por lote sin duplicados',()=>{
+ const cfg=normalizeConfiguration({
+  filament:300,electricity:.5,wear:2,prep:5,reserve:10,laborrate:0,activehours:0,margin:50,
+  supplies:{switch:{packageCost:100,units:20,merchandiseId:'mer_3d',isDelivery:false},
+  bolsa_grande:{packageCost:189,units:200,merchandiseId:'mer_sublim',isDelivery:true},
+  imanes:{packageCost:100,units:10,merchandiseId:'mer_cricut',isDelivery:false}}
+ });
+ const extras=quoteExtraLines(cfg,{switch:{selected:true,quantityPerPiece:2}});
+ assert.equal(extras.lines.some(x=>x.id==='imanes'),false);
+ assert.equal(extras.lines.find(x=>x.id==='switch').delivery,false);
+ assert.equal(extras.lines.find(x=>x.id==='bolsa_grande').delivery,true);
+ const quote=calculateQuote({grams:100,factor:1,hoursPerPlate:4,plates:3,piecesPerPlate:6,advanced:false},cfg,extras.lines);
+ assert.equal(quote.totalHours,12);assert.equal(quote.pieces,18);
+ assert.equal(quote.grams,100); // Gramaje capturado como total del lote.
+ assert.equal(quote.breakdown.optionalExtrasCost,180);
+ assert.equal(quote.breakdown.deliveryExtrasCost,0.945);
+ assert.ok(Math.abs(quote.cost-263.445)<1e-9);
+ assert.equal(quote.pricedExtras.find(x=>x.id==='switch').units,36);
+ assert.equal(quote.pricedExtras.find(x=>x.id==='bolsa_grande').units,1);
+ assert.ok(quote.offers.economic.price<quote.offers.recommended.price);
+ assert.ok(quote.offers.recommended.price<quote.offers.premium.price);
+ for(const offer of Object.values(quote.offers)){
+  assert.ok(Math.abs((offer.price-quote.unit)-offer.profit)<1e-9);
+  assert.ok(Math.abs((offer.profit/offer.price)*100-offer.margin)<1e-9);
+ }
+});
+
+test('entrega obligatoria sin costo no se ignora silenciosamente',()=>{
+ const cfg=normalizeConfiguration({supplies:{caja_chica:{packageCost:null,units:null,merchandiseId:'mer_sublim',isDelivery:true}}});
+ const extras=quoteExtraLines(cfg);
+ assert.deepEqual(extras.missingDelivery,['Caja chica']);
+ assert.equal(extras.lines.find(x=>x.id==='caja_chica').unitCost,null);
+});
+
+test('la cuota premium y la económica se limitan a márgenes válidos',()=>{
+ const q1=calculateQuote({grams:100,factor:1,hoursPerPlate:1,plates:1,piecesPerPlate:1},normalizeConfiguration({margin:0}));
+ assert.equal(q1.offers.economic.targetMargin,0);
+ const q2=calculateQuote({grams:100,factor:1,hoursPerPlate:1,plates:1,piecesPerPlate:1},normalizeConfiguration({margin:95}));
+ assert.equal(q2.offers.premium.targetMargin,95);
 });
