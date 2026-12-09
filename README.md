@@ -1,4 +1,4 @@
-# SubliGoris Suite 3D · v0.5
+# SubliGoris Suite 3D · v0.5.1
 
 Aplicación web estática, móvil y sin servidor para el catálogo de productos y la cotización de impresión 3D. Conserva el sistema visual de la versión 0.4.1, con separación por capas inspirada en **Clean Architecture**. Almacena información en `localStorage` y permite exportar/importar JSON.
 
@@ -25,14 +25,14 @@ La pantalla Catálogos admite crear, renombrar, dar de baja lógicamente y react
 
 Los 13 insumos existentes conservan costo del paquete y unidades por paquete y añaden:
 
-- `merchandiseId`: mercancía a la que pertenecen. Los insumos de versiones antiguas se asignan a `mer_3d`.
-- `isDelivery`: **Sí** = insumo obligatorio para entrega en cualquier cotizador, independientemente de la mercancía; **No** = extra opcional solo del cotizador asociado.
+- `merchandiseId`: mercancía a la que pertenecen, únicamente cuando **no** son de entrega. Los insumos de versiones antiguas se asignan a `mer_3d` si son opcionales.
+- `isDelivery`: **Sí** = insumo obligatorio para entrega en cualquier cotizador; en Ajustes bloquea Mercancía y se almacena con `merchandiseId: null`. **No** = habilita la Mercancía y ofrece el insumo como Extra opcional solo para ese cotizador.
 
 En **Cotizador 3D → Extras**:
 
 - Los insumos de **Producto 3D** que no sean de entrega se pueden seleccionar opcionalmente y se indica la **cantidad utilizada por pieza** (inicialmente 1). Su importe es `costo unitario × cantidad por pieza × número de piezas`.
 - Los insumos de **entrega** aparecen como elementos obligatorios, sin casilla para desactivarlos. Esta primera versión considera **una unidad de cada insumo de entrega por lote/pedido**. Su costo se agrega una sola vez al lote. No se duplican como opcionales.
-- Los opcionales sin costo de paquete configurado se muestran, pero no se pueden seleccionar. Si un insumo obligatorio de entrega no tiene costo configurado, la app avisa que la cotización está incompleta y **no muestra precios finales** para evitar cotizaciones subestimadas.
+- Los opcionales sin costo de paquete configurado se pueden marcar, pero la aplicación suspende el precio final y solicita configurar el costo en Ajustes. Si un insumo obligatorio de entrega no tiene costo configurado, la app avisa que la cotización está incompleta y **no muestra precios finales** para evitar cotizaciones subestimadas.
 - La reserva por fallos se calcula sobre producción (filamento, energía, desgaste, preparación, trabajo manual y costos detallados), **antes de sumar Extras y entrega**.
 
 ### Tres propuestas de venta
@@ -78,7 +78,7 @@ README.md                              Guía y decisiones de negocio
 
 ### Sin instalar nada
 
-Descarga el archivo independiente `SubliGoris_Suite_3D_v0_5.html` y ábrelo con **Google Chrome**. Esta es la opción recomendada para probar desde un celular. No necesita internet ni archivos externos.
+Descarga el archivo independiente `SubliGoris_Suite_3D_v0_5_1.html` y ábrelo con **Google Chrome**. Esta es la opción recomendada para probar desde un celular. No necesita internet ni archivos externos.
 
 ### Proyecto modular en GitHub Pages
 
@@ -95,7 +95,7 @@ npm test
 npm run build
 ```
 
-Requiere Node.js 20 o superior. El generador crea `../SubliGoris_Suite_3D_v0_5.html` a partir de `index.html`, CSS y módulos JavaScript.
+Requiere Node.js 20 o superior. El generador crea `../SubliGoris_Suite_3D_v0_5_1.html` a partir de `index.html`, CSS y módulos JavaScript.
 
 ## Persistencia y migración de datos
 
@@ -111,4 +111,12 @@ Requiere Node.js 20 o superior. El generador crea `../SubliGoris_Suite_3D_v0_5.h
 Ejecuta `npm test` para revisar migraciones, catálogo, bajas lógicas, insumos, costos y propuestas de precios. También se revisó la interfaz HTML independiente en Chromium usando una página de pruebas con almacenamiento local simulado, con navegación y escritura/lectura de la configuración y de mercancías.
 
 La base de datos aún no se ha conectado. A la fecha de esta versión, todo el almacenamiento es local y los precios de venta son estimaciones ajustables.
-[Uploading README.md…]()
+
+## Correcciones v0.5.1
+
+- **Ajustes:** cada grupo de insumos y cada tarjeta ocupa el ancho completo del formulario; los campos internos se adaptan a escritorio y móvil.
+- **Entrega primero:** «¿Es insumo para entrega?» aparece antes de Mercancía. Al marcar «Sí», Mercancía se inhabilita y la tarjeta pasa al grupo «Insumos para entrega · Todos los cotizadores». Al volver a «No», se habilita la mercancía para asignar el Extra opcional.
+- **Datos coherentes:** los insumos de entrega guardan `merchandiseId: null`; no bloquean la baja de una mercancía. La normalización conserva la compatibilidad con respaldos antiguos en los que la entrega tenía mercancía asignada.
+- **Cotizador:** las casillas de Extras siempre responden. Los Extras sin costo son seleccionables y se marca la cotización como pendiente hasta capturar costo/unidades en Ajustes. Las cantidades por pieza se activan al marcar la casilla y el costo se recalcula al instante.
+- **Persistencia:** se mantienen las claves `sg_suite_3d_05` y `sg_suite_costs_05` para no descartar los datos existentes. Exporta un JSON de respaldo antes de cambiar de versión o de origen web.
+[README.md](https://github.com/user-attachments/files/36112597/README.md)
