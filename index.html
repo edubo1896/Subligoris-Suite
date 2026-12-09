@@ -10,7 +10,7 @@
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.6</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.6.1</span></div>
     <div class="eyebrow">Administración comercial</div>
     <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones y ventas en una misma plataforma.</p>
   </div>
@@ -143,7 +143,6 @@
     <div class="actions"><button class="btn" type="button" id="sales-export-csv">Exportar CSV</button><label class="btn" for="sales-import-json" style="cursor:pointer">Importar historial</label><input id="sales-import-json" type="file" accept="application/json,.json" hidden><button class="btn primary" data-go="nuevaventa" type="button">+ Registrar venta</button></div>
   </div>
   <div class="sales-kpis">
-    <div class="stat"><span class="name">Registros activos</span><strong class="value" id="sales-kpi-count">—</strong></div>
     <div class="stat"><span class="name">Importe registrado¹</span><strong class="value" id="sales-kpi-amount">—</strong></div>
     <div class="stat"><span class="name">Marcado pagado¹</span><strong class="value" id="sales-kpi-paid">—</strong></div>
     <div class="stat"><span class="name">Saldo pendiente identificado¹</span><strong class="value" id="sales-kpi-due">—</strong></div>
@@ -152,17 +151,17 @@
   <div class="note">¹ Los importes históricos proceden de Excel y pueden contener diferencias o datos faltantes. «Marcado pagado» no es un estado de cuenta bancario y la utilidad anotada no equivale a flujo de efectivo. Las cortesías quedan fuera del importe de ventas.</div>
   <div class="panel">
     <div class="sales-filters">
-      <div class="field sales-search"><label for="sales-search">Buscar cliente o producto</label><input id="sales-search" type="search" placeholder="Ej. Llavero, cliente, taza"></div>
+      <div class="field"><label for="sales-client">Cliente</label><select id="sales-client"><option value="">Todos los clientes</option></select></div>
+      <div class="field"><label for="sales-product">Producto</label><select id="sales-product"><option value="">Todos los productos</option></select></div>
       <div class="field"><label for="sales-period">Mes</label><select id="sales-period"><option value="">Todos los meses</option></select></div>
-      <div class="field"><label for="sales-payment">Pago</label><select id="sales-payment"><option value="">Todos</option><option value="paid">Pagado</option><option value="partial">Parcial</option><option value="pending">Pendiente</option><option value="courtesy">Cortesía</option><option value="review">Por revisar</option></select></div>
+      <div class="field"><label for="sales-payment">Estatus de Pago</label><select id="sales-payment"><option value="">Todos</option><option value="paid">Pagado</option><option value="partial">Parcial</option><option value="pending">Pendiente</option><option value="courtesy">Cortesía</option><option value="review">Por revisar</option></select></div>
       <div class="field"><label for="sales-merch">Mercancía</label><select id="sales-merch"><option value="">Todas</option></select></div>
-      <div class="field"><label for="sales-stage">Elaboración</label><select id="sales-stage"><option value="">Todos</option><option value="registrado">Registrado</option><option value="elaboracion">En elaboración</option><option value="listo">Listo para entregar</option><option value="entregado">Entregado</option><option value="sin_dato">Sin dato (histórico)</option></select></div>
-      <div class="field"><label for="sales-active">Registros</label><select id="sales-active"><option value="active">Activos</option><option value="inactive">Dados de baja</option><option value="all">Todos</option></select></div>
+      <div class="field"><label for="sales-stage">Estatus de Venta</label><select id="sales-stage"><option value="">Todos</option><option value="registrado">Registrado</option><option value="elaboracion">En elaboración</option><option value="listo">Listo para entregar</option><option value="entregado">Entregado</option><option value="sin_dato">Sin dato (histórico)</option></select></div>
       <div class="field field-action"><button class="btn reset-filters" type="button" id="sales-clear">Limpiar filtros</button></div>
     </div>
   </div>
   <div class="panel"><div class="panel-head"><div><h3>Historial de ventas</h3><p class="hint" id="sales-count">—</p></div><span class="hint">Desliza para consultar todas las columnas.</span></div>
-    <div class="scroll"><table class="table sales-table"><thead><tr><th>Referencia / periodo</th><th>Cliente</th><th>Productos</th><th class="num">Total</th><th>Pago</th><th>Elaboración</th><th>Validación</th><th class="num">Acciones</th></tr></thead><tbody id="sales-rows"></tbody></table></div>
+    <div class="scroll"><table class="table sales-table"><thead><tr><th>Fecha / periodo</th><th>Cliente</th><th>Productos</th><th class="num">Cantidad</th><th class="num">Total</th><th>Estatus de Pago</th><th>Estatus de Venta</th><th>Validación</th><th class="num">Acciones</th></tr></thead><tbody id="sales-rows"></tbody></table></div>
     <p class="hint" id="sales-empty-note" hidden>No hay registros con esos filtros. Puedes registrar una venta nueva o importar el historial privado desde un archivo JSON.</p>
   </div>
 </section>
@@ -191,7 +190,6 @@
   <div id="sale-detail-content"></div>
 </section>
 
-<div class="modal-overlay" id="sale-deactivate-overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="sale-deactivate-title"><div class="panel-head"><h3 id="sale-deactivate-title">Dar de baja una venta</h3><button type="button" id="sale-deactivate-close" class="icon-close" aria-label="Cerrar">×</button></div><p class="subhead">La venta y su historial permanecerán disponibles para reportes. Indica un motivo para confirmar.</p><form id="sale-deactivate-form"><div class="field"><label for="sale-deactivate-reason">Motivo de baja *</label><textarea id="sale-deactivate-reason" required minlength="5" maxlength="500" rows="3"></textarea></div><div class="actions modal-actions"><button type="button" class="btn" id="sale-deactivate-cancel">Cancelar</button><button type="submit" class="btn danger-solid">Confirmar baja</button></div></form></div></div>
 
 <section id="ajustes" hidden>
   <h1>Configuración</h1>
@@ -226,7 +224,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.6 · Datos locales · Sin sincronización automática con Google Sheets</footer>
+<footer class="foot">SubliGoris Suite · v0.6.1 · Datos locales · Sin sincronización automática con Google Sheets</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
