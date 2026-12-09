@@ -1,23 +1,26 @@
-import {SUPPLY_ITEMS,QUOTE_MERCHANDISE_ID} from '../data/defaults.js';
+import {QUOTE_MERCHANDISE_ID} from '../data/defaults.js';
+import {supplyCatalog} from '../domain/supply-catalog.js';
 import {supplyUnitCost} from '../domain/supplies.js';
 
-// Solo los insumos de esta mercancía son opcionales. Los de entrega se agregan
-// obligatoriamente y exactamente una vez por lote, sin importar mercancía.
+// Extras: solo insumos vinculados a la mercancía. Entrega: insumos globales,
+// pero solo se cobran si el usuario los selecciona explícitamente.
 export function quoteExtraLines(config,selections={},merchandiseId=QUOTE_MERCHANDISE_ID){
   const lines=[],missingDelivery=[];
-  for(const supply of SUPPLY_ITEMS){
+  for(const supply of supplyCatalog(config)){
     const entry=config.supplies?.[supply.id];
     if(!entry)continue;
     const delivery=entry.isDelivery===true;
     const optional=!delivery&&entry.merchandiseId===merchandiseId;
     if(!delivery&&!optional)continue;
     const unitCost=supplyUnitCost(entry);
-    if(delivery&&unitCost===null)missingDelivery.push(supply.name);
-    const selected=delivery||selections[supply.id]?.selected===true;
+    const selected=selections[supply.id]?.selected===true;
+    if(delivery&&selected&&unitCost===null)missingDelivery.push(supply.name);
     const rawQty=Number(selections[supply.id]?.quantityPerPiece);
-    const quantityPerPiece=Number.isSafeInteger(rawQty)&&rawQty>0?rawQty:1;
+    const rawDeliveryQty=Number(selections[supply.id]?.quantityPerLot);
+    const quantityPerPiece=selected&&Number.isSafeInteger(rawQty)&&rawQty>0?rawQty:selected?1:0;
+    const quantityPerLot=selected&&Number.isSafeInteger(rawDeliveryQty)&&rawDeliveryQty>0?rawDeliveryQty:selected?1:0;
     lines.push({id:supply.id,name:supply.name,delivery,selected,unitCost,
-      quantityPerPiece:delivery?null:quantityPerPiece});
+      quantityPerPiece:delivery?0:quantityPerPiece,quantityPerLot:delivery?quantityPerLot:0});
   }
   return {lines,missingDelivery};
 }
