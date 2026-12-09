@@ -38,3 +38,24 @@ test('respaldo de ventas es serializable y no duplica IDs',()=>{
  const state={records:[]};createSale(state,values());const back=normalizeSales(JSON.parse(JSON.stringify(state)));assert.equal(back.records.length,1);
  const dup=normalizeSales({records:[...state.records,...state.records]});assert.equal(dup.records.length,1);
 });
+test('resumen monetario responde al subconjunto filtrado sin usar el estado activo',()=>{
+ const state={records:[]};
+ const pago=createSale(state,{...values(),client:'Cliente A',paymentReceived:290});
+ const parcial=createSale(state,{...values(),client:'Cliente B',paymentReceived:100});
+ const todos=saleSummary(state.records);
+ assert.equal(todos.amount,580);
+ assert.equal(todos.markedPaid,290);
+ assert.equal(todos.identifiedDue,190);
+ const soloA=saleSummary(state.records.filter(s=>s.client==='Cliente A'));
+ assert.equal(soloA.count,1);
+ assert.equal(soloA.amount,290);
+ assert.equal(soloA.markedPaid,290);
+ assert.equal(soloA.identifiedDue,0);
+ const soloB=saleSummary(state.records.filter(s=>s.client==='Cliente B'));
+ assert.equal(soloB.markedPaid,0);
+ assert.equal(soloB.identifiedDue,190);
+ // Se respetan respaldos antiguos, incluso si contienen un registro previamente desactivado.
+ parcial.active=false;
+ assert.equal(saleSummary(state.records).count,2);
+ assert.equal(saleSummary(state.records).amount,580);
+});
