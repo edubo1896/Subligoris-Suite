@@ -1,11 +1,48 @@
-// Cálculo independiente de la UI y de la tecnología de almacenamiento.
-export function calculateQuote(input,config){
-  const pos=v=>Math.max(0,Number(v)||0);
-  const plates=Math.max(1,Math.round(pos(input.plates))),pieces=Math.max(1,Math.round(pos(input.pieces)));
-  const grams=pos(input.grams)*pos(input.factor)+(input.advanced?pos(input.supports)+pos(input.purge):0);
-  const base=grams*pos(config.filament)/1000+pos(input.hours)*(pos(config.electricity)+pos(config.wear))
-    +plates*pos(config.prep)+pos(config.laborrate)*pos(config.activehours)
-    +(input.advanced?pos(input.modeling)+pos(input.packaging):0);
-  const cost=base*(1+pos(config.reserve)/100),unit=cost/pieces,margin=Math.min(95,pos(config.margin))/100,sale=unit/(1-margin);
-  return {grams,plates,pieces,cost,unit,sale,profit:sale-unit};
+// Cálculos puros: datos de impresión, extras, reserva y propuestas de precio.
+const nonnegative=v=>Math.max(0,Number(v)||0);
+const positiveInt=v=>Math.max(1,Math.round(nonnegative(v)));
+const centsUp=v=>Math.ceil((v-1e-10)*100)/100;
+function offer(unit,margin,name){
+  const targetMargin=Math.min(95,Math.max(0,margin));
+  const sale=centsUp(unit/(1-targetMargin/100));
+  const profit=sale-unit;
+  return {name,price:sale,profit,margin:sale>0?profit/sale*100:0,targetMargin};
+}
+export function calculateQuote(input,config,extras=[]){
+  const plates=positiveInt(input.plates);
+  const piecesPerPlate=input.piecesPerPlate===undefined?null:positiveInt(input.piecesPerPlate);
+  const pieces=piecesPerPlate===null?positiveInt(input.pieces):plates*piecesPerPlate;
+  const hoursPerPlate=input.hoursPerPlate===undefined?null:nonnegative(input.hoursPerPlate);
+  const totalHours=hoursPerPlate===null?nonnegative(input.hours):hoursPerPlate*plates;
+  // El gramaje se captura como TOTAL DEL LOTE, sin multiplicarlo por placas.
+  const grams=nonnegative(input.grams)*nonnegative(input.factor)+(input.advanced?nonnegative(input.supports)+nonnegative(input.purge):0);
+  const materialCost=grams*nonnegative(config.filament)/1000;
+  const electricityCost=totalHours*nonnegative(config.electricity);
+  const wearCost=totalHours*nonnegative(config.wear);
+  const preparationCost=plates*nonnegative(config.prep);
+  const laborCost=nonnegative(config.laborrate)*nonnegative(config.activehours);
+  const modelingCost=input.advanced?nonnegative(input.modeling):0;
+  const packagingCost=input.advanced?nonnegative(input.packaging):0;
+  const productionSubtotal=materialCost+electricityCost+wearCost+preparationCost+laborCost+modelingCost+packagingCost;
+  const reserveCost=productionSubtotal*nonnegative(config.reserve)/100;
+  let optionalExtrasCost=0,deliveryExtrasCost=0;
+  const pricedExtras=extras.map(x=>{
+    const units=x.delivery?1:x.selected?pieces*positiveInt(x.quantityPerPiece):0;
+    const total=(x.unitCost===null||!Number.isFinite(x.unitCost))?null:units*x.unitCost;
+    if(total!==null){if(x.delivery)deliveryExtrasCost+=total;else optionalExtrasCost+=total;}
+    return {...x,units,total};
+  });
+  const cost=productionSubtotal+reserveCost+optionalExtrasCost+deliveryExtrasCost;
+  const unit=cost/pieces,margin=Math.min(95,nonnegative(config.margin));
+  const economic=offer(unit,margin-15,'Económico');
+  const recommended=offer(unit,margin,'Recomendado');
+  const premium=offer(unit,margin+15,'Premium');
+  return {
+    grams,plates,pieces,piecesPerPlate,totalHours,cost,unit,
+    // Alias compatibles con otras integraciones.
+    sale:recommended.price,profit:recommended.profit,
+    offers:{economic,recommended,premium},pricedExtras,
+    breakdown:{materialCost,electricityCost,wearCost,preparationCost,laborCost,modelingCost,packagingCost,
+      productionSubtotal,reserveCost,optionalExtrasCost,deliveryExtrasCost}
+  };
 }
