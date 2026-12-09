@@ -1,7 +1,7 @@
 import {normalizeName} from '../domain/text.js';
 import {QUOTE_MERCHANDISE_ID} from '../data/defaults.js';
 import {MONTH_NAMES,asMoney,computeSaleTotal,computeSaleCosts,saleTotal,saleProfit,saleBalance,salePaymentStatus,saleMonth,saleSummary} from '../domain/sales.js';
-import {createSale,deactivateSale,reactivateSale,mergeHistoricalSales,normalizeSales} from '../application/sales-service.js';
+import {createSale,mergeHistoricalSales,normalizeSales} from '../application/sales-service.js';
 import {loadSales,persistSales} from '../infrastructure/sales-storage.js';
 
 // Esta capa solo conoce DOM y casos de uso. No contiene cálculos de negocio.
@@ -10,7 +10,7 @@ const sHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':
 const sMoney=v=>v===null||v===undefined||!Number.isFinite(Number(v))?'No disponible':new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(Number(v));
 const PAYMENT_LABELS={paid:'Pagado',pending:'Pendiente',partial:'Parcial',courtesy:'Cortesía',review:'Por revisar'};
 const STAGE_LABELS={registrado:'Registrado',elaboracion:'En elaboración',listo:'Listo para entregar',entregado:'Entregado',sin_dato:'Sin dato'};
-let salesState=loadSales(),saleUiCtx=null,salesLineNo=0,saleViewingId=null,saleDeactivationId=null;
+let salesState=loadSales(),saleUiCtx=null,salesLineNo=0,saleViewingId=null;
 export function getSalesBackup(){return JSON.parse(JSON.stringify(salesState));}
 export function restoreSalesBackup(payload){
   if(!payload||!Array.isArray(payload.records)||payload.records.some(x=>!x||typeof x.id!=='string'||typeof x.client!=='string'||!Array.isArray(x.lines)))throw new Error('El respaldo de ventas no tiene una estructura válida.');
@@ -32,10 +32,22 @@ function matchesMerch(sale,id){
   return (sale.lines||[]).some(l=>id==='none'?!guessedMerchandise(l):guessedMerchandise(l)===id);
 }
 function sIsHistorical(sale){return sale.source==='google_sheet_pedidos'}
-function sRecordedMonth(sale){return sale.date?new Intl.DateTimeFormat('es-MX',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(sale.date+'T12:00:00Z')):`${sale.period||'Sin mes'} · sin fecha exacta`}
+function sRecordedMonth(sale){return sale.date?new Intl.DateTimeFormat('es-MX',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(sale.date+'T12:00:00Z')):`${sale.period||'Sin periodo'}`}
 function payBadge(sale){const code=salePaymentStatus(sale);return `<span class="sale-status ${sHtml(code)}">${sHtml(PAYMENT_LABELS[code]||'Por revisar')}</span>`}
-function sRowProducts(sale){const items=sale.lines||[];return items.slice(0,2).map(l=>`${sHtml(l.name)} (${sHtml(l.quantity)})`).join(' · ')+(items.length>2?` · +${items.length-2} más`:'')}
+function sRowProducts(sale){const items=sale.lines||[];return items.slice(0,2).map(l=>sHtml(l.name)).join(' · ')+(items.length>2?` · +${items.length-2} más`:'')}
+function saleUnits(sale){return (sale.lines||[]).reduce((sum,line)=>sum+(Number(line.quantity)||0),0)}
+// Los filtros usan valores de los registros, no un catálogo artificial de clientes/productos.
+// Se normalizan las diferencias de espacios, acentos y mayúsculas sin alterar los nombres visibles.
+function sPopulateDropdown(id,labels,placeholder){
+  const element=s$(id),previous=element.value,unique=new Map();
+  for(const raw of labels){const label=String(raw??'').trim();const key=normalizeName(label);if(key&&!unique.has(key))unique.set(key,label)}
+  const entries=[...unique.entries()].sort((a,b)=>a[1].localeCompare(b[1],'es',{sensitivity:'base'}));
+  element.innerHTML=`<option value="">${placeholder}</option>`+entries.map(([key,label])=>`<option value="${sHtml(key)}">${sHtml(label)}</option>`).join('');
+  element.value=unique.has(previous)?previous:'';
+}
 function refreshSalesFilters(){
+  sPopulateDropdown('sales-client',salesState.records.map(s=>s.client),'Todos los clientes');
+  sPopulateDropdown('sales-product',salesState.records.flatMap(s=>(s.lines||[]).map(l=>l.name)),'Todos los productos');
   const months=[...new Set(salesState.records.map(saleMonth))].filter(Boolean);
   months.sort((a,b)=>MONTH_NAMES.indexOf(a)-MONTH_NAMES.indexOf(b));
   const monthEl=s$('sales-period'),cur=monthEl.value;
@@ -46,14 +58,14 @@ function refreshSalesFilters(){
   merchEl.value=[...merchEl.options].some(x=>x.value===chosen)?chosen:'';
 }
 function filterSales(){
-  const q=normalizeName(s$('sales-search').value),month=s$('sales-period').value,payment=s$('sales-payment').value,merch=s$('sales-merch').value,stage=s$('sales-stage').value,act=s$('sales-active').value;
+  const client=s$('sales-client').value,product=s$('sales-product').value,month=s$('sales-period').value,payment=s$('sales-payment').value,merch=s$('sales-merch').value,stage=s$('sales-stage').value;
   return salesState.records.filter(sale=>{
-    if(act==='active'&&sale.active===false||act==='inactive'&&sale.active!==false)return false;
+    if(client&&normalizeName(sale.client)!==client)return false;
+    if(product&&!(sale.lines||[]).some(l=>normalizeName(l.name)===product))return false;
     if(month&&saleMonth(sale)!==month)return false;
     if(payment&&salePaymentStatus(sale)!==payment)return false;
     if(stage&&sale.orderStatus!==stage)return false;
     if(merch&&!matchesMerch(sale,merch))return false;
-    if(q&&!normalizeName([sale.client,...sale.lines.map(l=>l.name)].join(' ')).includes(q))return false;
     return true;
   }).sort((a,b)=>{
     const ad=a.date||'',bd=b.date||'';
@@ -66,18 +78,17 @@ function filterSales(){
 export function refreshSalesUI(){
   if(!saleUiCtx||!s$('sales-rows'))return;
   refreshSalesFilters();
-  const stats=saleSummary(salesState.records);
-  s$('sales-kpi-count').textContent=String(stats.count);
+  const list=filterSales();
+  const stats=saleSummary(list);
   s$('sales-kpi-amount').textContent=sMoney(stats.amount);
   s$('sales-kpi-paid').textContent=sMoney(stats.markedPaid);
   s$('sales-kpi-due').textContent=sMoney(stats.identifiedDue);
   s$('sales-kpi-profit').textContent=sMoney(stats.recordedProfit);
-  const list=filterSales();
-  s$('sales-count').textContent=`${list.length} registro(s) encontrados · ${stats.reviewCount} activo(s) con observaciones`;
+  s$('sales-count').textContent=`${list.length} registro(s) encontrados · ${stats.reviewCount} con observaciones`;
   s$('sales-empty-note').hidden=list.length!==0;
   s$('sales-rows').innerHTML=list.map(sale=>{
     const total=saleTotal(sale),flag=(sale.flags||[]).length;
-    return `<tr><td><strong>${sIsHistorical(sale)?`Excel · fila ${sale.sourceRow}`:sHtml(sale.id.slice(-8))}</strong><div class="hint">${sHtml(sRecordedMonth(sale))}</div></td><td>${sHtml(sale.client)}</td><td>${sRowProducts(sale)}</td><td class="num"><strong>${sMoney(total)}</strong></td><td>${payBadge(sale)}</td><td>${sHtml(STAGE_LABELS[sale.orderStatus]||'Sin dato')}</td><td>${flag?`<span class="sale-status review" title="${flag} observaciones">⚠ ${flag} pendiente(s)</span>`:'<span class="status">Sin alertas</span>'}</td><td class="num"><div class="row-actions"><button class="btn small" data-sale-action="view" data-sale-id="${sHtml(sale.id)}" type="button">Detalle</button>${sale.active===false?`<button class="btn small" data-sale-action="restore" data-sale-id="${sHtml(sale.id)}" type="button">Reactivar</button>`:`<button class="btn small" data-sale-action="deactivate" data-sale-id="${sHtml(sale.id)}" type="button">Baja</button>`}</div></td></tr>`;
+    return `<tr><td><strong>${sHtml(sRecordedMonth(sale))}</strong></td><td>${sHtml(sale.client)}</td><td title="${sHtml((sale.lines||[]).map(l=>l.name).join(' · '))}">${sRowProducts(sale)}</td><td class="num">${saleUnits(sale)}</td><td class="num"><strong>${sMoney(total)}</strong></td><td>${payBadge(sale)}</td><td>${sHtml(STAGE_LABELS[sale.orderStatus]||'Sin dato')}</td><td>${flag?`<span class="sale-status review" title="${flag} observaciones">⚠ ${flag} pendiente(s)</span>`:'<span class="status">Sin alertas</span>'}</td><td class="num"><div class="row-actions"><button class="btn small" data-sale-action="view" data-sale-id="${sHtml(sale.id)}" type="button">Detalle</button></div></td></tr>`;
   }).join('');
 }
 function detailFinance(sale){
@@ -93,7 +104,7 @@ function showSaleDetail(id){
   saleViewingId=id;
   const isOld=sIsHistorical(sale),status=salePaymentStatus(sale),due=saleBalance(sale);
   s$('sale-detail-summary').textContent=isOld?'Importado sin alterar valores desde PEDIDOS. Las fechas exactas no están disponibles en el origen.':'Registro creado dentro de SubliGoris Suite.';
-  const meta=[['Cliente',sale.client],['Referencia',isOld?`PEDIDOS · fila ${sale.sourceRow}`:sale.id],['Fecha o período',sRecordedMonth(sale)],['Pago',PAYMENT_LABELS[status]||status],['Elaboración',STAGE_LABELS[sale.orderStatus]||'Sin dato'],['Estado de registro',sale.active===false?'Baja lógica':'Activo'],[isOld?'Estado original':'Pago recibido',isOld?(sale.paymentLabel||'Sin dato'):sMoney(sale.paymentReceived)],['Saldo pendiente',sMoney(due)]];
+  const meta=[['Cliente',sale.client],['Referencia',isOld?`PEDIDOS · fila ${sale.sourceRow}`:sale.id],['Fecha o período',sRecordedMonth(sale)],['Estatus de Pago',PAYMENT_LABELS[status]||status],['Estatus de Venta',STAGE_LABELS[sale.orderStatus]||'Sin dato'],[isOld?'Estado original':'Pago recibido',isOld?(sale.paymentLabel||'Sin dato'):sMoney(sale.paymentReceived)],['Saldo pendiente',sMoney(due)]];
   const products=(sale.lines||[]).map(l=>`<tr><td>${sHtml(l.name)}<div class="hint">${sHtml(merchandiseName(guessedMerchandise(l)))}</div></td><td class="num">${sHtml(l.quantity)}</td><td class="num">${sMoney(l.unitPrice)}</td><td class="num">${sMoney(l.extraCharge)}</td><td class="num">${sIsHistorical(sale)?'Incluido en Excel':sMoney(l.discount)}</td><td class="num">${isOld?sMoney(sale.recordedTotal):sMoney(asMoney(l.quantity*l.unitPrice+l.extraCharge-l.discount))}</td></tr>`).join('');
   const flags=(sale.flags||[]).length?`<div class="note"><strong>Observaciones para revisar (${sale.flags.length})</strong><ul class="sale-warning-list">${sale.flags.map(x=>`<li>${sHtml(x)}</li>`).join('')}</ul>Se conservan los importes originales. Corrige el origen antes de conciliarlos manualmente.</div>`:'<p class="hint">No se identificaron discrepancias automáticas en este registro.</p>';
   const snapshot=sale.history?.length?`<div class="panel"><div class="panel-head"><h3>Historial del registro</h3></div><div class="scroll"><table class="table"><thead><tr><th>Movimiento</th><th>Fecha</th><th>Motivo</th></tr></thead><tbody>${sale.history.map(h=>`<tr><td>${sHtml(h.action)}</td><td>${sHtml(h.at||'')}</td><td>${sHtml(h.reason||'—')}</td></tr>`).join('')}</tbody></table></div></div>`:'';
@@ -166,8 +177,6 @@ function sSaveForm(e){e.preventDefault();
     refreshSalesUI();sToast('Venta registrada y guardada.');showSaleDetail(created.id);
   }catch(err){sToast(err.message)}
 }
-function sOpenDeactivation(id){saleDeactivationId=id;s$('sale-deactivate-reason').value='';s$('sale-deactivate-overlay').hidden=false;document.body.style.overflow='hidden';s$('sale-deactivate-reason').focus()}
-function sCloseDeactivation(){saleDeactivationId=null;s$('sale-deactivate-overlay').hidden=true;document.body.style.overflow=''}
 function sExportCSV(){
   const cell=value=>{let text=String(value??'');if(/^[=+\-@\t\r]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"'};
   const rows=[['ID','Origen','Fila Excel','Mes','Fecha','Cliente','Productos','Estado pago','Estado elaboración','Importe','Utilidad','Saldo','Activo','Observaciones revisión','Motivo baja']];
@@ -178,12 +187,10 @@ function sExportCSV(){
 export function initSalesUI({getCatalog,go,toast}){
   saleUiCtx={getCatalog,go,toast};
   document.addEventListener('subligoris:tab',e=>{if(e.detail==='ventas')refreshSalesUI();if(e.detail==='nuevaventa')sResetForm();});
-  ['sales-search','sales-period','sales-payment','sales-merch','sales-stage','sales-active'].forEach(id=>s$(id).addEventListener(id==='sales-search'?'input':'change',refreshSalesUI));
-  s$('sales-clear').addEventListener('click',()=>{['sales-search','sales-period','sales-payment','sales-merch','sales-stage'].forEach(id=>s$(id).value='');s$('sales-active').value='active';refreshSalesUI()});
+  ['sales-client','sales-product','sales-period','sales-payment','sales-merch','sales-stage'].forEach(id=>s$(id).addEventListener('change',refreshSalesUI));
+  s$('sales-clear').addEventListener('click',()=>{['sales-client','sales-product','sales-period','sales-payment','sales-merch','sales-stage'].forEach(id=>s$(id).value='');refreshSalesUI()});
   s$('sales-rows').addEventListener('click',e=>{const btn=e.target.closest('[data-sale-action]');if(!btn)return;const id=btn.dataset.saleId;
     if(btn.dataset.saleAction==='view')showSaleDetail(id);
-    if(btn.dataset.saleAction==='deactivate')sOpenDeactivation(id);
-    if(btn.dataset.saleAction==='restore'&&window.confirm('¿Reactivar esta venta? Se conservará su historial.')){try{reactivateSale(salesState,id);if(saveSales()){refreshSalesUI();sToast('Venta reactivada.')}}catch(err){sToast(err.message)}}
   });
   s$('sale-add-line').onclick=salesNewRow;
   s$('sale-lines').addEventListener('click',e=>{if(!e.target.closest('[data-sales-remove]'))return;const card=e.target.closest('[data-sale-line]');if(s$('sale-lines').children.length===1){sToast('Una venta necesita al menos un producto.');return}card.remove();updateSalePreview()});
@@ -201,9 +208,6 @@ export function initSalesUI({getCatalog,go,toast}){
   s$('sale-courtesy').addEventListener('change',()=>{const bool=s$('sale-courtesy').checked;s$('sale-initial-paid').disabled=bool;if(bool)s$('sale-initial-paid').value='0';updateSalePreview()});
   s$('sales-form').addEventListener('submit',sSaveForm);
   s$('sales-export-csv').onclick=sExportCSV;
-  s$('sale-deactivate-close').onclick=s$('sale-deactivate-cancel').onclick=sCloseDeactivation;
-  s$('sale-deactivate-overlay').addEventListener('click',e=>{if(e.target===s$('sale-deactivate-overlay'))sCloseDeactivation()});
-  s$('sale-deactivate-form').addEventListener('submit',e=>{e.preventDefault();try{deactivateSale(salesState,saleDeactivationId,s$('sale-deactivate-reason').value);if(saveSales()){sCloseDeactivation();refreshSalesUI();sToast('Baja lógica registrada con motivo.')}}catch(err){sToast(err.message)}});
   s$('sales-import-json').addEventListener('change',async e=>{
     const file=e.target.files[0];if(!file)return;
     try{const payload=JSON.parse(await file.text());const rows=payload.sales?.records||payload.records;
