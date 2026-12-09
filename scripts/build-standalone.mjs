@@ -34,6 +34,6 @@ const combined=page
   .replace('<link rel="stylesheet" href="assets/styles.css">',`<style>\n${styles}\n</style>`)
   .replace('<script type="module" src="src/main.js"></script>',`<script>\n${script}\n</script>`);
 if(combined.includes('src/main.js')||combined.includes('href="assets/styles.css"'))throw new Error('Faltan recursos por incrustar');
-const output=path.resolve(root,'..','SubliGoris_Suite_3D_v0_5.html');
+const output=path.resolve(root,'..','SubliGoris_Suite_3D_v0_5_1.html');
 await writeFile(output,combined,'utf8');
 console.log(`HTML único generado: ${output} (${Buffer.byteLength(combined)} bytes)`);
