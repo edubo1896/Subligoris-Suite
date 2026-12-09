@@ -74,7 +74,8 @@ export function saleMonth(sale){
   const month=Number(String(sale.date||'').slice(5,7));return MONTH_NAMES[month-1]||'SIN PERIODO';
 }
 export function saleSummary(sales){
-  const active=(sales||[]).filter(x=>x.active!==false);
+  // El módulo no distingue ventas activas/inactivas. Las bajas antiguas se conservan como historial.
+  const active=sales||[];
   const revenue=active.filter(x=>!x.courtesy).reduce((s,x)=>s+(saleTotal(x)||0),0);
   const paid=active.filter(x=>salePaymentStatus(x)==='paid').reduce((s,x)=>s+(saleTotal(x)||0),0);
   const due=active.filter(x=>salePaymentStatus(x)==='pending'||salePaymentStatus(x)==='partial').map(saleBalance).filter(x=>x!==null).reduce((a,b)=>a+b,0);
