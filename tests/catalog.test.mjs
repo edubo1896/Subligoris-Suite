@@ -10,6 +10,7 @@ import {upsertMerchandise,deactivateMerchandise,reactivateMerchandise} from '../
 import {merchandiseAssociationCount} from '../src/domain/merchandise.js';
 import {supplyUnitCost,parseSupplyEntry,normalizeSupplySettings} from '../src/domain/supplies.js';
 import {buildConfiguration,normalizeConfiguration} from '../src/application/configuration-service.js';
+import {createCustomSupply,supplyCatalog,normalizeCustomSupplies} from '../src/domain/supply-catalog.js';
 
 const mk=()=>normalizeData({products:[{id:'p1',name:'Producto existente',typeId:'type_1',cat:'Llaveros',price:80,gain:40,active:true,seasonIds:[]} ]});
 
@@ -164,14 +165,14 @@ test('metadatos de mercancía y entrega se guardan en los 13 insumos',()=>{
  assert.throws(()=>buildConfiguration(numeric,{...entries,imanes:{...entries.imanes,merchandiseId:'desconocido'}},DEFAULT_MERCHANDISE),/Mercancía/i);
 });
 
-test('extras opcionales son por pieza; entrega obligatoria es una vez por lote sin duplicados',()=>{
+test('Extras por pieza y Entrega seleccionada por lote, sin duplicados',()=>{
  const cfg=normalizeConfiguration({
   filament:300,electricity:.5,wear:2,prep:5,reserve:10,laborrate:0,activehours:0,margin:50,
   supplies:{switch:{packageCost:100,units:20,merchandiseId:'mer_3d',isDelivery:false},
   bolsa_grande:{packageCost:189,units:200,merchandiseId:'mer_sublim',isDelivery:true},
   imanes:{packageCost:100,units:10,merchandiseId:'mer_cricut',isDelivery:false}}
  });
- const extras=quoteExtraLines(cfg,{switch:{selected:true,quantityPerPiece:2}});
+ const extras=quoteExtraLines(cfg,{switch:{selected:true,quantityPerPiece:2},bolsa_grande:{selected:true,quantityPerLot:1}});
  assert.equal(extras.lines.some(x=>x.id==='imanes'),false);
  assert.equal(extras.lines.find(x=>x.id==='switch').delivery,false);
  assert.equal(extras.lines.find(x=>x.id==='bolsa_grande').delivery,true);
@@ -191,9 +192,9 @@ test('extras opcionales son por pieza; entrega obligatoria es una vez por lote s
  }
 });
 
-test('entrega obligatoria sin costo no se ignora silenciosamente',()=>{
+test('entrega seleccionada sin costo no se ignora silenciosamente',()=>{
  const cfg=normalizeConfiguration({supplies:{caja_chica:{packageCost:null,units:null,merchandiseId:'mer_sublim',isDelivery:true}}});
- const extras=quoteExtraLines(cfg);
+ const extras=quoteExtraLines(cfg,{caja_chica:{selected:true,quantityPerLot:1}});
  assert.deepEqual(extras.missingDelivery,['Caja chica']);
  assert.equal(extras.lines.find(x=>x.id==='caja_chica').unitCost,null);
 });
@@ -240,4 +241,65 @@ test('Extra sin costo puede seleccionarse pero se conserva como pendiente',()=>{
  const row=q.pricedExtras.find(x=>x.id==='switch');
  assert.equal(row.units,4);
  assert.equal(row.total,null);
+});
+
+
+test('Extras y Entrega sin seleccionar cuestan cero y solo seleccionados afectan el total',()=>{
+ const cfg=normalizeConfiguration({supplies:{
+  switch:{packageCost:100,units:10,merchandiseId:'mer_3d',isDelivery:false},
+  bolsa_grande:{packageCost:100,units:20,isDelivery:true}
+ }});
+ const quoteInput={grams:0,factor:1,hoursPerPlate:0,plates:1,piecesPerPlate:3};
+ const base=calculateQuote(quoteInput,cfg,quoteExtraLines(cfg,{}).lines);
+ assert.equal(base.breakdown.optionalExtrasCost,0);
+ assert.equal(base.breakdown.deliveryExtrasCost,0);
+ assert.equal(quoteExtraLines(cfg,{}).missingDelivery.length,0);
+ const onlyExtra=calculateQuote(quoteInput,cfg,quoteExtraLines(cfg,{switch:{selected:true,quantityPerPiece:2}}).lines);
+ assert.equal(onlyExtra.breakdown.optionalExtrasCost,60);
+ assert.equal(onlyExtra.breakdown.deliveryExtrasCost,0);
+ const onlyDelivery=calculateQuote(quoteInput,cfg,quoteExtraLines(cfg,{bolsa_grande:{selected:true,quantityPerLot:2}}).lines);
+ assert.equal(onlyDelivery.breakdown.optionalExtrasCost,0);
+ assert.equal(onlyDelivery.breakdown.deliveryExtrasCost,10);
+ const deselected=quoteExtraLines(cfg,{switch:{selected:false,quantityPerPiece:9},bolsa_grande:{selected:false,quantityPerLot:8}});
+ assert.equal(deselected.lines.find(x=>x.id==='switch').quantityPerPiece,0);
+ assert.equal(deselected.lines.find(x=>x.id==='bolsa_grande').quantityPerLot,0);
+ assert.equal(calculateQuote(quoteInput,cfg,deselected.lines).breakdown.deliveryExtrasCost,0);
+});
+
+test('un insumo de entrega sin costo solo bloquea si se selecciona',()=>{
+ const cfg=normalizeConfiguration({supplies:{caja_chica:{packageCost:null,units:null,isDelivery:true}}});
+ assert.deepEqual(quoteExtraLines(cfg,{}).missingDelivery,[]);
+ assert.deepEqual(quoteExtraLines(cfg,{caja_chica:{selected:true,quantityPerLot:1}}).missingDelivery,['Caja chica']);
+});
+
+test('crear insumos dinámicos valida duplicados y guarda sus definiciones',()=>{
+ let cfg=normalizeConfiguration({});
+ cfg=createCustomSupply(cfg,'Funda antirayaduras','ins_abc123456');
+ assert.equal(supplyCatalog(cfg).length,14);
+ assert.throws(()=>createCustomSupply(cfg,'funda ANTIRAYADURAS','ins_abc123457'),/existe/i);
+ assert.throws(()=>createCustomSupply(cfg,'Imanes','ins_abc123458'),/existe/i);
+ const inputs=Object.fromEntries(supplyCatalog(cfg).map(x=>[x.id,{packageCost:'',units:'',merchandiseId:'mer_3d',isDelivery:false}]));
+ inputs.ins_abc123456={packageCost:'60',units:'30',merchandiseId:'mer_3d',isDelivery:false};
+ const numeric={};
+ for(const key of ['filament','electricity','wear','prep','reserve','laborrate','activehours','margin'])numeric[key]=String(cfg[key]);
+ const saved=buildConfiguration(numeric,inputs,DEFAULT_MERCHANDISE,cfg.customSupplies);
+ const recovered=normalizeConfiguration(JSON.parse(JSON.stringify(saved)));
+ assert.equal(recovered.customSupplies[0].name,'Funda antirayaduras');
+ assert.equal(recovered.supplies.ins_abc123456.packageCost,60);
+ assert.equal(recovered.supplies.ins_abc123456.units,30);
+ const lines=quoteExtraLines(recovered,{ins_abc123456:{selected:true,quantityPerPiece:2}});
+ assert.equal(lines.lines.find(x=>x.id==='ins_abc123456').unitCost,2);
+ assert.equal(calculateQuote({grams:0,plates:1,piecesPerPlate:3,hoursPerPlate:0},recovered,lines.lines).breakdown.optionalExtrasCost,12);
+});
+
+test('un nuevo insumo puede clasificarse como Entrega y aparecer en todas las mercancías',()=>{
+ let cfg=createCustomSupply(normalizeConfiguration({}),'Cinta de empaque','ins_abc999876');
+ const entries=Object.fromEntries(supplyCatalog(cfg).map(x=>[x.id,{packageCost:'',units:'',merchandiseId:'mer_3d',isDelivery:false}]));
+ entries.ins_abc999876={packageCost:'50',units:'100',merchandiseId:'',isDelivery:true};
+ const numeric=Object.fromEntries(['filament','electricity','wear','prep','reserve','laborrate','activehours','margin'].map(k=>[k,String(cfg[k])]));
+ cfg=buildConfiguration(numeric,entries,DEFAULT_MERCHANDISE,cfg.customSupplies);
+ const from3D=quoteExtraLines(cfg,{ins_abc999876:{selected:true,quantityPerLot:1}},'mer_3d');
+ const fromSublim=quoteExtraLines(cfg,{ins_abc999876:{selected:true,quantityPerLot:1}},'mer_sublim');
+ assert.equal(from3D.lines.find(x=>x.id==='ins_abc999876').unitCost,.5);
+ assert.equal(fromSublim.lines.find(x=>x.id==='ins_abc999876').delivery,true);
 });
