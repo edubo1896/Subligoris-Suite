@@ -52,6 +52,7 @@ export function saleProfit(sale){
   return asMoney((saleTotal(sale)||0)-computeSaleCosts(sale.lines||[]));
 }
 export function salePaymentStatus(sale){
+  if(SALE_PAYMENT_STATES.includes(sale.paymentStatusOverride))return sale.paymentStatusOverride;
   if(sale.source==='google_sheet_pedidos')return SALE_PAYMENT_STATES.includes(sale.paymentStatus)?sale.paymentStatus:'review';
   if(sale.courtesy)return 'courtesy';
   const total=saleTotal(sale),received=Number(sale.paymentReceived||0);
@@ -60,6 +61,19 @@ export function salePaymentStatus(sale){
   return received>0?'partial':'pending';
 }
 export function saleBalance(sale){
+  // Al actualizar un estatus no inventamos un abono ni alteramos el total de Excel.
+  if(SALE_PAYMENT_STATES.includes(sale.paymentStatusOverride)){
+    const current=sale.paymentStatusOverride;
+    if(current==='paid'||current==='courtesy')return 0;
+    if(current==='review')return null;
+    if(sale.source==='google_sheet_pedidos'){
+      if(current==='pending')return saleTotal(sale);
+      const match=String(sale.paymentLabel||'').match(/^falta\s*\$?\s*([\d,]+(?:\.\d+)?)$/i);
+      // Sólo existe saldo parcial preciso cuando la hoja lo indica explícitamente.
+      return match?asMoney(Number(match[1].replaceAll(',',''))):null;
+    }
+    return asMoney(Math.max(0,(saleTotal(sale)||0)-Number(sale.paymentReceived||0)));
+  }
   if(sale.source==='google_sheet_pedidos'){
     const status=salePaymentStatus(sale);if(status==='pending')return saleTotal(sale);
     if(status==='paid'||status==='courtesy')return 0;
@@ -76,10 +90,10 @@ export function saleMonth(sale){
 export function saleSummary(sales){
   // El módulo no distingue ventas activas/inactivas. Las bajas antiguas se conservan como historial.
   const active=sales||[];
-  const revenue=active.filter(x=>!x.courtesy).reduce((s,x)=>s+(saleTotal(x)||0),0);
+  const revenue=active.filter(x=>salePaymentStatus(x)!=='courtesy').reduce((s,x)=>s+(saleTotal(x)||0),0);
   const paid=active.filter(x=>salePaymentStatus(x)==='paid').reduce((s,x)=>s+(saleTotal(x)||0),0);
   const due=active.filter(x=>salePaymentStatus(x)==='pending'||salePaymentStatus(x)==='partial').map(saleBalance).filter(x=>x!==null).reduce((a,b)=>a+b,0);
-  const profit=active.filter(x=>!x.courtesy).map(saleProfit).filter(x=>x!==null).reduce((a,b)=>a+b,0);
+  const profit=active.filter(x=>salePaymentStatus(x)!=='courtesy').map(saleProfit).filter(x=>x!==null).reduce((a,b)=>a+b,0);
   return {count:active.length,amount:asMoney(revenue),markedPaid:asMoney(paid),identifiedDue:asMoney(due),recordedProfit:asMoney(profit),reviewCount:active.filter(x=>(x.flags||[]).length>0).length};
 }
 export function validateSaleDeactivation(reason){if(typeof reason!=='string'||reason.trim().length<5||reason.trim().length>500)throw new Error('Escribe un motivo de baja de 5 a 500 caracteres.');return reason.trim()}
