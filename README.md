@@ -1,4 +1,43 @@
-# SubliGoris Suite v0.6.1 — Ajustes al historial de ventas
+# SubliGoris Suite v0.6.2 — Edición de estados y simplificación de ventas
+
+## Cambios desde v0.6.1
+
+- **Detalle de venta**: botón **Editar estatus**, con campos **Estatus de Venta** y **Estatus de Pago**. Permite cambios en ventas nuevas e históricas. La capa de aplicación valida los estados y guarda un movimiento `update_status` con valores previos y nuevos en `history`. La edición no cambia precios, partidas ni importes originalmente importados de Excel.
+- **Registrar venta**: primero se muestra el bloque de **Cortesía / regalo** con una casilla alineada a la izquierda y su explicación, seguido por **Pago recibido en esta venta (MXN)**. Marcar cortesía lo deshabilita y restablece a cero. El resumen contiene únicamente **Total de la venta** (muestra cero si es cortesía).
+- **Productos de la venta**: solo se permiten productos vigentes del Catálogo 3D. Ya no existe la opción «Personalizado / no registrado». Los campos Nombre, Mercancía y Precio unitario son informativos y están bloqueados. Se retiraron Materiales (total), Mano de obra (total) y Otros gastos de esta partida. El sistema conserva automáticamente una fotografía del precio del catálogo y sus costos registrados/estimados para cada partida; estos últimos no se capturan manualmente.
+- **Compatibilidad**: se conserva la clave `sg_suite_sales_06`, el historial de 179 renglones en la versión HTML privada y la importación de respaldos anteriores. No se cambia Google Sheets ni los otros módulos.
+- **Aclaración sobre pagos**: cambiar manualmente el Estatus de Pago **no crea un movimiento de cobro ni cambia el monto recibido originalmente**. Los indicadores «Marcado pagado» y «Saldo pendiente» reflejan el estado manual, pero el pago inicial no representa abonos posteriores. El control de pagos detallado se desarrollará en una etapa futura.
+- **Privacidad**: el ZIP publicable incluye `src/data/seed-sales.js` y `src/data/seed-products.js` vacíos. El HTML privado con clientes y precios se distribuye solo fuera del repositorio.
+
+## Estructura de capas
+
+- `src/domain/sales.js`: consulta de estados, saldos y cálculos.
+- `src/application/sales-service.js`: actualización de estatus con auditoría y fotografía de producto.
+- `src/infrastructure/sales-storage.js`: persistencia `localStorage`, sin cambios.
+- `src/presentation/sales-ui.js`: controles del formulario y del detalle.
+- `index.html`, `assets/styles.css`: interfaz y estilos responsivos.
+
+## Archivos modificados frente al paquete v0.6.1
+
+- `index.html`
+- `assets/styles.css`
+- `src/domain/sales.js`
+- `src/application/sales-service.js`
+- `src/presentation/sales-ui.js`
+- `tests/sales.test.mjs`
+- `scripts/build-standalone.mjs`
+- `package.json`
+- `README.md`
+
+**Sin nuevos archivos.** Los demás archivos del proyecto modular conservan los mismos bytes de v0.6.1.
+
+## Pruebas
+
+Ejecuta `npm test` y `npm run build`. Para GitHub Pages, publica solo los archivos descomprimidos del ZIP público. Para probar con el historial de Excel, usa el HTML privado v0.6.2; nunca publiques el HTML privado ni el JSON de PEDIDOS.
+
+---
+
+# Historial de cambios: v0.6.1
 
 - Filtros independientes por Cliente y Producto (desplegables derivados de los registros cargados), combinables con Mes, Estatus de Pago, Mercancía y Estatus de Venta.
 - Los cuatro indicadores monetarios y el contador se recalculan únicamente con los registros que coinciden con los filtros.
@@ -12,11 +51,11 @@
 
 Aplicación **local-first** y modular, compatible con GitHub Pages y el HTML único para Chrome. Conserva Catálogo 3D, Catálogos maestros, Cotizador 3D y Ajustes de v0.5.2, y agrega **Ventas y Pedidos**.
 
-## Funciones nuevas
+## Funciones base v0.6.1
 
 - Historial de renglones de la pestaña **PEDIDOS** (Google Sheets): 179 registros iniciales, mayo–noviembre, preservando importes y estado de pago de origen. No se inventan fechas exactas, abonos o agrupaciones de pedidos.
 - Filtros desplegables por cliente y producto, mes, estatus de pago, mercancía y estatus de venta.
-- Alta de ventas con múltiples partidas: artículo del catálogo 3D o captura manual, cantidad, precio, cargo extra, descuento, materiales, mano de obra y otros costos.
+- Alta de ventas con múltiples partidas: productos vigentes del catálogo 3D, cantidad, cargo extra y descuento. El precio se obtiene del catálogo; materiales y mano de obra se registran automáticamente como parte de la fotografía del producto.
 - Fotografía de importes y costos por venta (los precios históricos NO se reescriben al cambiar el catálogo).
 - Importe de pago inicial en nuevas ventas, saldo pendiente estimado, cortesías y estados de elaboración.
 - Detalle financiero y advertencias de inconsistencias del origen. Desde v0.6.1 no se ofrecen bajas ni reactivaciones de ventas en la interfaz.
@@ -69,7 +108,7 @@ scripts/build-standalone.mjs
 
 - La pestaña de origen conserva datos históricos con diferencias de total y utilidades. Se muestran advertencias, pero **no se corrigen ni reemplazan valores automáticamente**.
 - Un renglón importado es un registro independiente; no se agrupan filas por cliente ni se infieren fechas exactas. Mercancía histórica se infiere visualmente solo cuando coincide el nombre exacto con el Catálogo 3D; la fuente no contiene columna Mercancía.
-- No hay edición de pedidos históricos ni registro de abonos posteriores; estos flujos están previstos para una versión siguiente.
+- Los estatus de pedidos históricos sí pueden actualizarse desde el detalle, sin cambiar los valores de Excel. Aún no hay edición de partidas, modificación de importes originales ni control de abonos posteriores.
 - Los totales de registros pendientes o cortesías no equivalen a ingresos recibidos. El indicador «marcado pagado» procede de la etiqueta histórica y no de comprobantes bancarios.
 
 ## Pruebas
