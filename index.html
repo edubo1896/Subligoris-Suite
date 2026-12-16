@@ -10,7 +10,7 @@
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.6.1</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.6.2</span></div>
     <div class="eyebrow">Administración comercial</div>
     <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones y ventas en una misma plataforma.</p>
   </div>
@@ -172,21 +172,29 @@
     <div class="panel"><div class="panel-head"><h3>Información del pedido</h3></div><div class="formgrid">
       <div class="field"><label for="sale-client">Cliente *</label><input id="sale-client" maxlength="150" minlength="2" required placeholder="Nombre del comprador"></div>
       <div class="field"><label for="sale-date">Fecha de venta *</label><input id="sale-date" type="date" required></div>
-      <div class="field"><label for="sale-stage">Estado de elaboración</label><select id="sale-stage"><option value="registrado">Registrado</option><option value="elaboracion">En elaboración</option><option value="listo">Listo para entregar</option><option value="entregado">Entregado</option></select></div>
-      <div class="field"><label for="sale-initial-paid">Pago recibido en esta venta (MXN)</label><input id="sale-initial-paid" type="number" min="0" step=".01" value="0" required inputmode="decimal"><span class="hint">Se registra el importe inicial; abonos posteriores se incorporarán en la siguiente etapa.</span></div>
-      <div class="field wide"><label class="inline"><input type="checkbox" id="sale-courtesy"> Cortesía / regalo (no se cobrará al cliente)</label></div>
+      <div class="field"><label for="sale-stage">Estatus de Venta</label><select id="sale-stage"><option value="registrado">Registrado</option><option value="elaboracion">En elaboración</option><option value="listo">Listo para entregar</option><option value="entregado">Entregado</option></select></div>
+      <div class="field wide"><label class="sale-gift-option" for="sale-courtesy"><input type="checkbox" id="sale-courtesy"><span><strong>Cortesía / regalo (no se cobrará al cliente)</strong><small>Actívalo únicamente si el pedido será gratuito. El pago recibido quedará en $0.00.</small></span></label></div>
+      <div class="field wide"><label for="sale-initial-paid">Pago recibido en esta venta (MXN)</label><input id="sale-initial-paid" type="number" min="0" step=".01" value="0" required inputmode="decimal"><span class="hint">Indica el pago recibido al registrar el pedido; si es cortesía, este campo permanece deshabilitado en cero.</span></div>
       <div class="field wide"><label for="sale-notes">Observaciones (opcional)</label><textarea id="sale-notes" rows="2" maxlength="1500" placeholder="Personalización, forma de entrega, instrucciones..."></textarea></div>
     </div></div>
-    <div class="panel"><div class="panel-head"><div><h3>Productos de la venta</h3><p class="hint">Selecciona un producto del catálogo o escribe uno personalizado. Puedes ajustar su precio y los costos reales.</p></div><button class="btn" id="sale-add-line" type="button">+ Agregar producto</button></div><div id="sale-lines" class="sale-lines"></div></div>
-    <div class="panel"><div class="panel-head"><h3>Resumen financiero del pedido</h3><span class="pill">MXN</span></div><div class="sales-kpis sales-preview"><div class="stat"><span class="name">Total de la venta</span><strong class="value" id="sale-preview-total">$0.00</strong></div><div class="stat"><span class="name">Costos estimados</span><strong class="value" id="sale-preview-cost">$0.00</strong></div><div class="stat"><span class="name">Utilidad estimada</span><strong class="value" id="sale-preview-profit">$0.00</strong></div><div class="stat"><span class="name">Saldo restante</span><strong class="value" id="sale-preview-balance">$0.00</strong></div></div>
-      <p class="hint" id="sale-preview-warning">Los importes mostrados son estimaciones según los costos capturados, no un reporte de cobros reales.</p>
+    <div class="panel"><div class="panel-head"><div><h3>Productos de la venta</h3><p class="hint">Selecciona productos del Catálogo 3D. Nombre, mercancía y precio se llenan automáticamente y no se pueden editar aquí.</p></div><button class="btn" id="sale-add-line" type="button">+ Agregar producto</button></div><div id="sale-lines" class="sale-lines"></div></div>
+    <div class="panel"><div class="panel-head"><h3>Resumen financiero del pedido</h3><span class="pill">MXN</span></div><div class="sales-kpis sales-preview"><div class="stat"><span class="name">Total de la venta</span><strong class="value" id="sale-preview-total">$0.00</strong></div></div>
       <div class="actions"><button class="btn primary" type="submit">Guardar venta</button><button class="btn" data-go="ventas" type="button">Cancelar</button></div>
     </div>
   </form>
 </section>
 
 <section id="detalleventa" hidden>
-  <div class="section-head"><div><h2 class="page-title">Detalle de venta</h2><p class="subhead" id="sale-detail-summary">Consulta los importes originales y el estado de la operación.</p></div><button class="btn" data-go="ventas" type="button">Volver al historial</button></div>
+  <div class="section-head"><div><h2 class="page-title">Detalle de venta</h2><p class="subhead" id="sale-detail-summary">Consulta los importes originales y el estado de la operación.</p></div><div class="actions"><button id="sale-edit-status" class="btn primary" type="button">Editar estatus</button><button class="btn" data-go="ventas" type="button">Volver al historial</button></div></div>
+  <form id="sale-status-form" class="panel" hidden>
+    <div class="panel-head"><h3>Actualizar estatus de la venta</h3></div>
+    <p class="hint">Esta acción modifica los estados registrados en la Suite, no los importes históricos ni los pagos capturados. Se conservará un historial de cambios.</p>
+    <div class="formgrid">
+      <div class="field"><label for="sale-edit-stage">Estatus de Venta</label><select id="sale-edit-stage" required><option value="sin_dato">Sin dato</option><option value="registrado">Registrado</option><option value="elaboracion">En elaboración</option><option value="listo">Listo para entregar</option><option value="entregado">Entregado</option></select></div>
+      <div class="field"><label for="sale-edit-payment">Estatus de Pago</label><select id="sale-edit-payment" required><option value="pending">Pendiente</option><option value="partial">Parcial</option><option value="paid">Pagado</option><option value="courtesy">Cortesía</option><option value="review">Por revisar</option></select></div>
+    </div>
+    <div class="actions sale-edit-actions"><button class="btn primary" type="submit">Guardar cambios</button><button class="btn" id="sale-cancel-status" type="button">Cancelar</button></div>
+  </form>
   <div id="sale-detail-content"></div>
 </section>
 
@@ -224,7 +232,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.6.1 · Datos locales · Sin sincronización automática con Google Sheets</footer>
+<footer class="foot">SubliGoris Suite · v0.6.2 · Datos locales · Sin sincronización automática con Google Sheets</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
