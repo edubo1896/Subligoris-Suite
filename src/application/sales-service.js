@@ -1,5 +1,5 @@
 import {uid} from '../domain/text.js';
-import {validateSaleInput,validateSaleDeactivation,saleTotal} from '../domain/sales.js';
+import {validateSaleInput,validateSaleDeactivation,saleTotal,salePaymentStatus,SALE_PAYMENT_STATES,SALE_ORDER_STATES,asMoney} from '../domain/sales.js';
 // Casos de uso del nuevo módulo. Los registros históricos se mantienen inmutables.
 export function createSale(state,values,now=new Date().toISOString()){
   const valid=validateSaleInput(values);
@@ -33,4 +33,37 @@ export function normalizeSales(raw,seed=[]){
   for(const r of rows){if(!r||typeof r!=='object'||typeof r.id!=='string'||!Array.isArray(r.lines)||typeof r.client!=='string'||unique.has(r.id))continue;
     unique.add(r.id);records.push({...r,active:r.active!==false,flags:Array.isArray(r.flags)?r.flags:[],history:Array.isArray(r.history)?r.history:[]});}
   return {schemaVersion:1,records};
+}
+
+// Sólo se modifican los estados; se preservan productos, importes de origen y
+// pago inicial. Los cambios quedan auditados en el historial del registro.
+export function updateSaleStatuses(state,id,values,now=new Date().toISOString()){
+  const sale=state.records.find(row=>row.id===id);
+  if(!sale)throw new Error('No se encontró la venta.');
+  const orderStatus=String(values?.orderStatus||'');
+  const paymentStatus=String(values?.paymentStatus||'');
+  if(!SALE_ORDER_STATES.includes(orderStatus))throw new Error('Elige un Estatus de Venta válido.');
+  if(!SALE_PAYMENT_STATES.includes(paymentStatus))throw new Error('Elige un Estatus de Pago válido.');
+  if(paymentStatus==='courtesy'&&sale.source!=='google_sheet_pedidos'&&Number(sale.paymentReceived||0)>0)
+    throw new Error('No es posible marcar como cortesía una venta que tiene pagos registrados.');
+  const original={orderStatus:sale.orderStatus,paymentStatus:salePaymentStatus(sale)};
+  if(original.orderStatus===orderStatus&&original.paymentStatus===paymentStatus)return sale;
+  sale.orderStatus=orderStatus;
+  sale.paymentStatusOverride=paymentStatus;
+  sale.history=[...(sale.history||[]),{action:'update_status',at:now,
+    fromOrderStatus:original.orderStatus,toOrderStatus:orderStatus,
+    fromPaymentStatus:original.paymentStatus,toPaymentStatus:paymentStatus}];
+  return sale;
+}
+// Construye la partida desde el catálogo; la interfaz no determina costos ni precios.
+export function saleLineFromCatalog(product,quantity,extraCharge=0,discount=0){
+  if(!product||product.active===false||product.price===null||!Number.isFinite(Number(product.price)))
+    throw new Error('Selecciona un producto vigente del Catálogo 3D.');
+  const price=asMoney(product.price),qty=Number(quantity);
+  const residual=product.gain===null||product.gain===undefined?0:Math.max(0,price-Number(product.gain));
+  const unitMaterial=product.supplyAmount??residual/2;
+  const unitLabor=product.laborAmount??residual/2;
+  return {productId:product.id,merchandiseId:'mer_3d',name:product.name,quantity:qty,
+    unitPrice:price,extraCharge:Number(extraCharge),discount:Number(discount),
+    materialCost:asMoney(qty*Number(unitMaterial)),laborCost:asMoney(qty*Number(unitLabor)),otherCost:0};
 }
