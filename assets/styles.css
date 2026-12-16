@@ -104,3 +104,16 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 #ventas .sales-table td:nth-child(3){min-width:160px;max-width:260px;overflow-wrap:anywhere}
 @media(max-width:950px){#ventas .sales-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){#ventas .sales-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#ventas .sales-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* v0.6.2 · Cortesías y edición de estatus */
+.sale-gift-option{display:flex;align-items:center;gap:15px;border:1px solid #dce4eb;border-radius:13px;padding:16px;background:#f7fafb;cursor:pointer;transition:background .2s,border-color .2s}
+.field .sale-gift-option{font-weight:400}
+.sale-gift-option:hover,.sale-gift-option.selected{border-color:#61aaa0;background:#edf8f5}
+.sale-gift-option input{width:21px!important;height:21px!important;min-height:21px!important;margin:0;flex-shrink:0;accent-color:var(--accent)}
+.sale-gift-option span{display:grid;gap:4px}.sale-gift-option strong{font-size:14px;color:#244653}.sale-gift-option small{font-size:12px;line-height:1.45;color:var(--muted)}
+.sale-line-card input[readonly],.sale-line-card select:disabled,#sale-initial-paid:disabled{background:#eef2f5;color:#657888;border-color:#e0e7eb;cursor:not-allowed}
+#nuevaventa .sales-preview{grid-template-columns:minmax(200px,1fr);max-width:420px}
+#nuevaventa .sales-preview .stat{background:#f4faf8;border-color:#cde6df}
+#nuevaventa .sales-preview .value{font-size:clamp(25px,4vw,30px);color:#126963}
+.sale-edit-actions{margin-top:18px}.sale-edit-actions .btn{min-width:132px}
+#sale-status-form .formgrid{margin-top:14px}
