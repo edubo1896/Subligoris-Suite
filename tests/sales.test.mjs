@@ -59,3 +59,41 @@ test('resumen monetario responde al subconjunto filtrado sin usar el estado acti
  assert.equal(saleSummary(state.records).count,2);
  assert.equal(saleSummary(state.records).amount,580);
 });
+
+import {updateSaleStatuses,saleLineFromCatalog} from '../src/application/sales-service.js';
+test('detalle permite actualizar ambos estatus conservando importes originales de Excel',()=>{
+ const historical={id:'legacy_34',client:'Cliente',source:'google_sheet_pedidos',sourceRow:34,period:'JUNIO',date:null,active:true,paymentStatus:'partial',paymentLabel:'Falta 149',paymentReceived:null,recordedTotal:349,recordedProfit:174.5,orderStatus:'sin_dato',lines:[{name:'Porta Llaves',quantity:1,unitPrice:349}],flags:[],history:[]};
+ const state={records:[historical]};
+ updateSaleStatuses(state,'legacy_34',{orderStatus:'entregado',paymentStatus:'paid'},'2026-12-16T12:00:00Z');
+ assert.equal(salePaymentStatus(historical),'paid');
+ assert.equal(saleBalance(historical),0);
+ assert.equal(historical.orderStatus,'entregado');
+ assert.equal(historical.paymentLabel,'Falta 149');
+ assert.equal(historical.recordedTotal,349);
+ assert.equal(historical.recordedProfit,174.5);
+ assert.equal(historical.history.at(-1).action,'update_status');
+ const persisted=normalizeSales(JSON.parse(JSON.stringify(state)));
+ assert.equal(salePaymentStatus(persisted.records[0]),'paid');
+ assert.equal(saleSummary(state.records).markedPaid,349);
+});
+test('validar estatus no cambia registros si los valores son inválidos',()=>{
+ const state={records:[]};const created=createSale(state,{...values(),paymentReceived:100});
+ const before=JSON.stringify(created);
+ assert.throws(()=>updateSaleStatuses(state,created.id,{orderStatus:'invalido',paymentStatus:'paid'}),/Estatus de Venta/);
+ assert.throws(()=>updateSaleStatuses(state,created.id,{orderStatus:'entregado',paymentStatus:'invalido'}),/Estatus de Pago/);
+ assert.throws(()=>updateSaleStatuses(state,created.id,{orderStatus:'entregado',paymentStatus:'courtesy'}),/cortesía/);
+ assert.equal(JSON.stringify(created),before);
+ updateSaleStatuses(state,created.id,{orderStatus:'entregado',paymentStatus:'paid'});
+ assert.equal(created.paymentReceived,100); // No inventar pagos nuevos.
+ assert.equal(saleBalance(created),0); // Marcado manualmente como pagado.
+ assert.equal(created.history.at(-1).fromPaymentStatus,'partial');
+});
+test('partidas de venta se crean desde el catálogo y conservan precios aunque cambie el catálogo',()=>{
+ const catalog={id:'p01',name:'Llavero Ham',price:80,gain:40,active:true};
+ const line=saleLineFromCatalog(catalog,3,10,5);
+ assert.equal(line.name,'Llavero Ham');assert.equal(line.quantity,3);assert.equal(line.unitPrice,80);
+ assert.equal(line.materialCost,60);assert.equal(line.laborCost,60);
+ assert.equal(computeSaleTotal([line]),245);
+ catalog.price=90;assert.equal(line.unitPrice,80);
+ assert.throws(()=>saleLineFromCatalog({...catalog,active:false},1),/vigente/);
+});
