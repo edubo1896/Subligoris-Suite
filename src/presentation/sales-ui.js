@@ -1,7 +1,7 @@
 import {normalizeName} from '../domain/text.js';
 import {QUOTE_MERCHANDISE_ID} from '../data/defaults.js';
 import {MONTH_NAMES,asMoney,computeSaleTotal,computeSaleCosts,saleTotal,saleProfit,saleBalance,salePaymentStatus,saleMonth,saleSummary} from '../domain/sales.js';
-import {createSale,mergeHistoricalSales,normalizeSales} from '../application/sales-service.js';
+import {createSale,mergeHistoricalSales,normalizeSales,updateSaleStatuses,saleLineFromCatalog} from '../application/sales-service.js';
 import {loadSales,persistSales} from '../infrastructure/sales-storage.js';
 
 // Esta capa solo conoce DOM y casos de uso. No contiene cálculos de negocio.
@@ -102,12 +102,13 @@ function detailFinance(sale){
 function showSaleDetail(id){
   const sale=salesState.records.find(x=>x.id===id);if(!sale)return;
   saleViewingId=id;
+  s$('sale-status-form').hidden=true;
   const isOld=sIsHistorical(sale),status=salePaymentStatus(sale),due=saleBalance(sale);
   s$('sale-detail-summary').textContent=isOld?'Importado sin alterar valores desde PEDIDOS. Las fechas exactas no están disponibles en el origen.':'Registro creado dentro de SubliGoris Suite.';
-  const meta=[['Cliente',sale.client],['Referencia',isOld?`PEDIDOS · fila ${sale.sourceRow}`:sale.id],['Fecha o período',sRecordedMonth(sale)],['Estatus de Pago',PAYMENT_LABELS[status]||status],['Estatus de Venta',STAGE_LABELS[sale.orderStatus]||'Sin dato'],[isOld?'Estado original':'Pago recibido',isOld?(sale.paymentLabel||'Sin dato'):sMoney(sale.paymentReceived)],['Saldo pendiente',sMoney(due)]];
+  const meta=[['Cliente',sale.client],['Referencia',isOld?`PEDIDOS · fila ${sale.sourceRow}`:sale.id],['Fecha o período',sRecordedMonth(sale)],['Estatus de Pago',PAYMENT_LABELS[status]||status],['Estatus de Venta',STAGE_LABELS[sale.orderStatus]||'Sin dato'],[isOld?'Estado original en Excel':'Pago inicial registrado',isOld?(sale.paymentLabel||'Sin dato'):sMoney(sale.paymentReceived)],['Saldo pendiente',sMoney(due)]];
   const products=(sale.lines||[]).map(l=>`<tr><td>${sHtml(l.name)}<div class="hint">${sHtml(merchandiseName(guessedMerchandise(l)))}</div></td><td class="num">${sHtml(l.quantity)}</td><td class="num">${sMoney(l.unitPrice)}</td><td class="num">${sMoney(l.extraCharge)}</td><td class="num">${sIsHistorical(sale)?'Incluido en Excel':sMoney(l.discount)}</td><td class="num">${isOld?sMoney(sale.recordedTotal):sMoney(asMoney(l.quantity*l.unitPrice+l.extraCharge-l.discount))}</td></tr>`).join('');
-  const flags=(sale.flags||[]).length?`<div class="note"><strong>Observaciones para revisar (${sale.flags.length})</strong><ul class="sale-warning-list">${sale.flags.map(x=>`<li>${sHtml(x)}</li>`).join('')}</ul>Se conservan los importes originales. Corrige el origen antes de conciliarlos manualmente.</div>`:'<p class="hint">No se identificaron discrepancias automáticas en este registro.</p>';
-  const snapshot=sale.history?.length?`<div class="panel"><div class="panel-head"><h3>Historial del registro</h3></div><div class="scroll"><table class="table"><thead><tr><th>Movimiento</th><th>Fecha</th><th>Motivo</th></tr></thead><tbody>${sale.history.map(h=>`<tr><td>${sHtml(h.action)}</td><td>${sHtml(h.at||'')}</td><td>${sHtml(h.reason||'—')}</td></tr>`).join('')}</tbody></table></div></div>`:'';
+  const flags=(sale.flags||[]).length?`<div class="note"><strong>Observaciones para revisar (${sale.flags.length})</strong><ul class="sale-warning-list">${sale.flags.map(x=>`<li>${sHtml(x)}</li>`).join('')}</ul>Los importes originales se conservan. Revisa las discrepancias antes de conciliarlas.</div>`:'<p class="hint">No se identificaron discrepancias automáticas en este registro.</p>';
+  const snapshot=sale.history?.length?`<div class="panel"><div class="panel-head"><h3>Historial del registro</h3></div><div class="scroll"><table class="table"><thead><tr><th>Movimiento</th><th>Fecha</th><th>Motivo</th></tr></thead><tbody>${sale.history.map(h=>`<tr><td>${sHtml(h.action)}</td><td>${sHtml(h.at||'')}</td><td>${sHtml(h.action==='update_status'?`${STAGE_LABELS[h.fromOrderStatus]||'Sin dato'} → ${STAGE_LABELS[h.toOrderStatus]||'Sin dato'} · ${PAYMENT_LABELS[h.fromPaymentStatus]||'Por revisar'} → ${PAYMENT_LABELS[h.toPaymentStatus]||'Por revisar'}`:(h.reason||'—'))}</td></tr>`).join('')}</tbody></table></div></div>`:'';
   s$('sale-detail-content').innerHTML=`<div class="panel"><div class="panel-head"><h3>Información general</h3>${payBadge(sale)}</div><div class="sale-detail-grid">${meta.map(([a,b])=>`<div class="info"><small>${sHtml(a)}</small><strong>${sHtml(b)}</strong></div>`).join('')}</div>${sale.notes?`<div class="note"><strong>Observaciones:</strong> ${sHtml(sale.notes)}</div>`:''}${sale.deletionReason?`<div class="note"><strong>Motivo de baja:</strong> ${sHtml(sale.deletionReason)}</div>`:''}</div>
    <div class="panel"><div class="panel-head"><h3>Productos</h3><span class="hint">${sale.lines.length} partida(s)</span></div><div class="scroll"><table class="table sales-table"><thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Precio unitario</th><th class="num">Extra</th><th class="num">Descuento</th><th class="num">Importe</th></tr></thead><tbody>${products}</tbody></table></div></div>
    <div class="panel"><div class="panel-head"><h3>Desglose financiero</h3></div><div class="scroll"><table class="table sale-detail-finance"><thead><tr><th>Concepto</th><th class="num">Monto</th></tr></thead><tbody>${detailFinance(sale).map(([k,v])=>`<tr><td>${sHtml(k)}</td><td class="num">${sMoney(v)}</td></tr>`).join('')}</tbody></table></div>${flags}</div>${snapshot}`;
@@ -115,20 +116,16 @@ function showSaleDetail(id){
 }
 function salesNewRow(){
   const index=++salesLineNo,container=document.createElement('div');container.className='sale-line-card';container.dataset.saleLine=String(index);
-  const available=sCatalog().products.filter(p=>p.active&&p.price!==null).sort((a,b)=>a.name.localeCompare(b.name,'es'));
-  const list='<option value="">Personalizado / no registrado</option>'+available.map(p=>`<option value="${sHtml(p.id)}">${sHtml(p.name)} · ${sMoney(p.price)}</option>`).join('');
-  const merch=sCatalog().merchandise.filter(m=>m.active).map(m=>`<option value="${sHtml(m.id)}">${sHtml(m.name)}</option>`).join('');
+  const available=sCatalog().products.filter(p=>p.active&&p.price!==null&&Number(p.price)>0).sort((a,b)=>a.name.localeCompare(b.name,'es'));
+  const list='<option value="">Selecciona un producto</option>'+available.map(p=>`<option value="${sHtml(p.id)}">${sHtml(p.name)} · ${sMoney(p.price)}</option>`).join('');
   container.innerHTML=`<div class="sale-line-head"><h4>Producto ${index}</h4><button type="button" class="btn small" data-sales-remove>Quitar</button></div><div class="formgrid">
-    <div class="field span4"><label>Elegir del Catálogo 3D (opcional)</label><select data-sale-field="catalogProduct">${list}</select></div>
-    <div class="field span2"><label>Nombre del producto *</label><input data-sale-field="name" maxlength="150" required placeholder="Ej. Llavero personalizado"></div>
-    <div class="field span2"><label>Mercancía</label><select data-sale-field="merchandiseId"><option value="">Sin clasificar</option>${merch}</select></div>
+    <div class="field span4"><label>Elegir del Catálogo 3D *</label><select data-sale-field="catalogProduct" required>${list}</select></div>
+    <div class="field span2"><label>Nombre del producto</label><input data-sale-field="name" maxlength="150" readonly placeholder="Se completa al seleccionar"></div>
+    <div class="field span2"><label>Mercancía</label><select data-sale-field="merchandiseId" disabled><option value="mer_3d">Producto 3D</option></select></div>
     <div class="field"><label>Cantidad *</label><input data-sale-field="quantity" type="number" min="1" step="1" value="1" required></div>
-    <div class="field"><label>Precio unitario (MXN) *</label><input data-sale-field="unitPrice" type="number" min="0" step=".01" value="0" required></div>
+    <div class="field"><label>Precio unitario (MXN)</label><input data-sale-field="unitPrice" type="number" min="0" step=".01" value="0" readonly></div>
     <div class="field"><label>Cargo extra total</label><input data-sale-field="extraCharge" type="number" min="0" step=".01" value="0"></div>
     <div class="field"><label>Descuento total</label><input data-sale-field="discount" type="number" min="0" step=".01" value="0"></div>
-    <div class="field"><label>Materiales (total)</label><input data-sale-field="materialCost" type="number" min="0" step=".01" value="0"></div>
-    <div class="field"><label>Mano de obra (total)</label><input data-sale-field="laborCost" type="number" min="0" step=".01" value="0"></div>
-    <div class="field span2"><label>Otros gastos de esta partida</label><input data-sale-field="otherCost" type="number" min="0" step=".01" value="0"></div>
   </div><div class="sale-line-total">Importe de la partida: <strong data-sale-row-total>$0.00</strong></div>`;
   s$('sale-lines').append(container);updateSalePreview();
 }
@@ -136,44 +133,34 @@ function sLineField(node,k){return node.querySelector(`[data-sale-field="${k}"]`
 function sReadLines(preview=false){
   return [...s$('sale-lines').querySelectorAll('[data-sale-line]')].map(node=>{
     const get=k=>sLineField(node,k).value;
-    return {productId:get('catalogProduct')||null,name:get('name'),merchandiseId:get('merchandiseId')||null,quantity:preview?Number(get('quantity'))||0:get('quantity'),
-      unitPrice:preview?Number(get('unitPrice'))||0:get('unitPrice'),extraCharge:preview?Number(get('extraCharge'))||0:get('extraCharge'),discount:preview?Number(get('discount'))||0:get('discount'),
-      materialCost:preview?Number(get('materialCost'))||0:get('materialCost'),laborCost:preview?Number(get('laborCost'))||0:get('laborCost'),otherCost:preview?Number(get('otherCost'))||0:get('otherCost')};
+    const product=sCatalog().products.find(p=>p.id===get('catalogProduct')&&p.active&&Number(p.price)>0);
+    if(!product)return {productId:null,name:'',merchandiseId:null,quantity:Number(get('quantity'))||0,unitPrice:0,extraCharge:Number(get('extraCharge'))||0,discount:Number(get('discount'))||0,materialCost:0,laborCost:0,otherCost:0};
+    return saleLineFromCatalog(product,get('quantity'),get('extraCharge'),get('discount'));
   });
 }
 function updateSalePreview(){
-  const rows=sReadLines(true),sum=computeSaleTotal(rows),cost=computeSaleCosts(rows),received=Number(s$('sale-initial-paid').value)||0,courtesy=s$('sale-courtesy').checked;
-  s$('sale-preview-total').textContent=sMoney(sum);
-  s$('sale-preview-cost').textContent=sMoney(cost);
-  s$('sale-preview-profit').textContent=sMoney(courtesy?-cost:asMoney(sum-cost));
-  s$('sale-preview-balance').textContent=sMoney(courtesy?0:asMoney(Math.max(0,sum-received)));
-  s$('sale-preview-warning').textContent=courtesy?'Esta venta será una cortesía; el importe comercial no se considerará cobrado y sus costos seguirán siendo gasto.':'La utilidad es una estimación basada en los costos de cada partida. Un pedido pendiente no equivale a dinero cobrado.';
+  const rows=sReadLines(true),sum=computeSaleTotal(rows),courtesy=s$('sale-courtesy').checked;
+  s$('sale-preview-total').textContent=sMoney(courtesy?0:sum);
   s$('sale-lines').querySelectorAll('[data-sale-line]').forEach((card,i)=>{const line=rows[i];card.querySelector('[data-sale-row-total]').textContent=sMoney(asMoney((line.quantity||0)*(line.unitPrice||0)+(line.extraCharge||0)-(line.discount||0)))});
 }
 function sResetForm(){
   s$('sales-form').reset();s$('sale-lines').innerHTML='';salesLineNo=0;
   const now=new Date(),localDay=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
-  s$('sale-date').value=localDay;s$('sale-initial-paid').disabled=false;salesNewRow();
+  s$('sale-date').value=localDay;s$('sale-initial-paid').disabled=false;s$('sale-courtesy').closest('.sale-gift-option').classList.remove('selected');salesNewRow();
 }
 function sHandleProductChange(node){
   const productId=sLineField(node,'catalogProduct').value;
-  const product=sCatalog().products.find(p=>p.id===productId);
-  if(product){
-    sLineField(node,'name').value=product.name;sLineField(node,'merchandiseId').value=QUOTE_MERCHANDISE_ID;sLineField(node,'unitPrice').value=product.price;
-    node.dataset.materialUnit=String(product.supplyAmount??0);node.dataset.laborUnit=String(product.laborAmount??0);
-    node.dataset.materialAuto='true';node.dataset.laborAuto='true';sSyncCatalogCosts(node);
-  } else {node.dataset.materialAuto='false';node.dataset.laborAuto='false';}
+  const product=sCatalog().products.find(p=>p.id===productId&&p.active);
+  sLineField(node,'name').value=product?.name||'';
+  sLineField(node,'merchandiseId').value=QUOTE_MERCHANDISE_ID;
+  sLineField(node,'unitPrice').value=product?.price??0;
   updateSalePreview();
-}
-function sSyncCatalogCosts(node){
-  const qty=Math.max(0,Number(sLineField(node,'quantity').value)||0);
-  if(node.dataset.materialAuto==='true')sLineField(node,'materialCost').value=asMoney(qty*Number(node.dataset.materialUnit||0));
-  if(node.dataset.laborAuto==='true')sLineField(node,'laborCost').value=asMoney(qty*Number(node.dataset.laborUnit||0));
 }
 function sSaveForm(e){e.preventDefault();
   const values={client:s$('sale-client').value,date:s$('sale-date').value,orderStatus:s$('sale-stage').value,courtesy:s$('sale-courtesy').checked,paymentReceived:s$('sale-initial-paid').value,
     notes:s$('sale-notes').value,lines:sReadLines()};
-  try{const created=createSale(salesState,values);if(!saveSales()){salesState.records=salesState.records.filter(x=>x.id!==created.id);return;}
+  try{if(values.lines.some(line=>!line.productId))throw new Error('Selecciona un producto del Catálogo 3D para cada partida.');
+    const created=createSale(salesState,values);if(!saveSales()){salesState.records=salesState.records.filter(x=>x.id!==created.id);return;}
     refreshSalesUI();sToast('Venta registrada y guardada.');showSaleDetail(created.id);
   }catch(err){sToast(err.message)}
 }
@@ -195,17 +182,27 @@ export function initSalesUI({getCatalog,go,toast}){
   s$('sale-add-line').onclick=salesNewRow;
   s$('sale-lines').addEventListener('click',e=>{if(!e.target.closest('[data-sales-remove]'))return;const card=e.target.closest('[data-sale-line]');if(s$('sale-lines').children.length===1){sToast('Una venta necesita al menos un producto.');return}card.remove();updateSalePreview()});
   s$('sale-lines').addEventListener('change',e=>{const card=e.target.closest('[data-sale-line]');if(card&&e.target.dataset.saleField==='catalogProduct')sHandleProductChange(card);else updateSalePreview()});
-  s$('sale-lines').addEventListener('input',e=>{
-    const node=e.target.closest('[data-sale-line]');
-    if(node){
-      if(e.target.dataset.saleField==='quantity')sSyncCatalogCosts(node);
-      if(e.target.dataset.saleField==='materialCost')node.dataset.materialAuto='false';
-      if(e.target.dataset.saleField==='laborCost')node.dataset.laborAuto='false';
-    }
-    updateSalePreview();
-  });
+  s$('sale-lines').addEventListener('input',updateSalePreview);
   ['sale-initial-paid'].forEach(id=>s$(id).addEventListener('input',updateSalePreview));
-  s$('sale-courtesy').addEventListener('change',()=>{const bool=s$('sale-courtesy').checked;s$('sale-initial-paid').disabled=bool;if(bool)s$('sale-initial-paid').value='0';updateSalePreview()});
+  s$('sale-courtesy').addEventListener('change',()=>{const bool=s$('sale-courtesy').checked;s$('sale-initial-paid').disabled=bool;if(bool)s$('sale-initial-paid').value='0';s$('sale-courtesy').closest('.sale-gift-option').classList.toggle('selected',bool);updateSalePreview()});
+  s$('sale-edit-status').addEventListener('click',()=>{
+    const sale=salesState.records.find(x=>x.id===saleViewingId);if(!sale)return;
+    s$('sale-edit-stage').value=sale.orderStatus||'sin_dato';
+    s$('sale-edit-payment').value=salePaymentStatus(sale);
+    s$('sale-status-form').hidden=false;
+    s$('sale-edit-stage').focus();
+  });
+  s$('sale-cancel-status').addEventListener('click',()=>s$('sale-status-form').hidden=true);
+  s$('sale-status-form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const sale=salesState.records.find(x=>x.id===saleViewingId);if(!sale)return;
+    const snapshot=JSON.parse(JSON.stringify(sale));
+    try{
+      updateSaleStatuses(salesState,sale.id,{orderStatus:s$('sale-edit-stage').value,paymentStatus:s$('sale-edit-payment').value});
+      if(!saveSales()){Object.keys(sale).forEach(k=>delete sale[k]);Object.assign(sale,snapshot);return;}
+      refreshSalesUI();showSaleDetail(sale.id);sToast('Estatus de venta y pago actualizados.');
+    }catch(err){sToast(err.message)}
+  });
   s$('sales-form').addEventListener('submit',sSaveForm);
   s$('sales-export-csv').onclick=sExportCSV;
   s$('sales-import-json').addEventListener('change',async e=>{
