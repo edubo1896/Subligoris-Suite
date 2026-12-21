@@ -117,3 +117,23 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 #nuevaventa .sales-preview .value{font-size:clamp(25px,4vw,30px);color:#126963}
 .sale-edit-actions{margin-top:18px}.sale-edit-actions .btn{min-width:132px}
 #sale-status-form .formgrid{margin-top:14px}
+
+/* v0.6.3 · Selección de precios, guardado de cotizaciones y sugerencias de clientes */
+.quote-offer{cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s}
+.quote-offer:hover{border-color:#9bcfc9}
+.quote-offer.selected{border-color:#27988a;background:#eaf8f5;box-shadow:0 0 0 2px #2b9d8e22,0 4px 20px #58b6a11a}
+.quote-offer-heading{display:flex;align-items:center;gap:8px}
+.quote-offer-heading input{accent-color:var(--accent);width:18px;height:18px;flex-shrink:0}
+.quote-selection-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.quote-selection-summary>div{display:flex;flex-direction:column;gap:6px;border:1px solid #cce7e1;background:#f1faf7;border-radius:13px;padding:14px}
+.quote-selection-summary small{color:#516e69;font-size:12px}
+.quote-selection-summary strong{color:#125f57;font-size:clamp(18px,2.6vw,25px)}
+.quote-save-area{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:13px 0 18px}
+.quote-save-area .hint{flex:1 1 230px;margin:0}
+.client-autocomplete{position:relative;width:100%}
+.client-autocomplete input{width:100%}
+.client-suggestions{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:12;background:#fff;border:1px solid #b7d2d4;border-radius:11px;box-shadow:0 10px 30px #0c283026;max-height:230px;overflow-y:auto}
+.client-suggestions button{display:block;width:100%;border:0;border-bottom:1px solid #edf2f5;background:#fff;padding:11px 12px;text-align:left;color:#263d49;font-size:13px}
+.client-suggestions button:last-child{border-bottom:0}
+.client-suggestions button:hover,.client-suggestions button[aria-selected="true"]{background:#eaf6f4;color:#115e57}
+@media(max-width:720px){.quote-selection-summary{grid-template-columns:1fr}.quote-save-area .btn{width:100%}}
