@@ -10,7 +10,7 @@
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.6.2</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.6.3</span></div>
     <div class="eyebrow">Administración comercial</div>
     <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones y ventas en una misma plataforma.</p>
   </div>
@@ -97,22 +97,20 @@
 
 <section id="cotizador" hidden>
   <div class="section-head"><div><h2 class="page-title">Cotizador 3D</h2><p class="subhead">Estimación por placa para tu Bambu Lab A1, con Extras y Entrega seleccionables.</p></div><span class="pill">Mercancía: Producto 3D</span></div>
-  <div class="panel"><div class="panel-head"><h3>Datos de impresión</h3><label class="inline small"><input type="checkbox" class="check" id="advanced"> Modo detallado</label></div>
+  <div class="panel"><div class="panel-head"><h3>Datos de impresión</h3></div>
     <div class="formgrid">
-      <div class="field wide"><label for="quotename">Nombre o referencia</label><input id="quotename" placeholder="Ej. Figura personalizada"></div>
+      <div class="field wide"><label for="quotename">Nombre o referencia del producto</label><input id="quotename" maxlength="130" placeholder="Ej. Figura personalizada"><span class="hint">Para guardar en el catálogo, asigna nombre y tipo de producto.</span></div>
+      <div class="field"><label for="quote-type">Tipo de producto (para guardar)</label><select id="quote-type"><option value="">Selecciona un tipo</option></select></div>
+      <div class="field"><label for="quote-season">Temporada (opcional)</label><select id="quote-season"><option value="">Sin temporada</option></select></div>
       <div class="field"><label for="grams">Gramaje estimado del lote completo (g)</label><input id="grams" type="number" min="0" step=".01" value="100"><span class="hint">Suma todas las placas. No se multiplica por el número de placas.</span></div>
       <div class="field"><label for="hoursPerPlate">Tiempo de impresión por placa (horas)</label><input id="hoursPerPlate" type="number" min="0" step=".1" value="5"><span class="hint">Horas decimales: 4.5 = 4 h 30 min.</span></div>
       <div class="field"><label for="plates">Número de placas</label><input id="plates" type="number" min="1" step="1" value="1"></div>
       <div class="field"><label for="piecesPerPlate">Piezas por placa</label><input id="piecesPerPlate" type="number" min="1" step="1" value="1"></div>
       <div class="field"><label for="colors">Colores</label><input id="colors" type="number" min="1" step="1" value="1"></div>
       <div class="field"><label for="factor">Factor para estimación móvil</label><select id="factor"><option value="1">×1 — gramaje completo</option><option value="1.5">×1.5 — estimación</option><option value="2">×2 — estimación</option><option value="3">×3 — conservador</option></select></div>
-      <div class="field detail hide"><label for="supports">Soportes extra del lote (g)</label><input id="supports" type="number" min="0" step=".1" value="0"></div>
-      <div class="field detail hide"><label for="purge">Purga + torre extra del lote (g)</label><input id="purge" type="number" min="0" step=".1" value="0"></div>
-      <div class="field detail hide"><label for="modeling">Modelado adicional (MXN/lote)</label><input id="modeling" type="number" min="0" step="1" value="0"></div>
-      <div class="field detail hide"><label for="packaging">Empaque adicional (MXN/lote)</label><input id="packaging" type="number" min="0" step="1" value="0"></div>
     </div>
     <div class="quote-production-summary" id="productionsummary" aria-live="polite"></div>
-    <div class="note">El tiempo y las piezas se calculan automáticamente para placas iguales. El gramaje, los soportes y la purga se capturan para el <strong>lote completo</strong>. Si las placas tienen tiempos o cantidades diferentes, cotízalas por separado para evitar estimaciones incorrectas.</div>
+    <div class="note">El tiempo y las piezas se calculan automáticamente para placas iguales. Captura el gramaje <strong>total del lote</strong>, incluyendo los soportes y la purga si corresponden. Usa el factor para estimaciones de la aplicación móvil. Si las placas tienen tiempos o cantidades diferentes, cotízalas por separado.</div>
   </div>
   <div class="panel"><div class="panel-head"><div><h3>Extras</h3><p class="hint">Insumos clasificados en Ajustes como Mercancía: Producto 3D. Marca los que realmente utilices por pieza.</p></div></div>
     <div class="extras-grid" id="optionalextras"></div>
@@ -125,11 +123,17 @@
     <div class="result"><small>Costo total del lote (incluye reserva y extras)</small><div class="amount" id="cost">—</div><div class="breakdown breakdown-compact"><div><small>Costo por pieza</small><strong id="unitcost">—</strong></div><div><small>Tiempo total</small><strong id="totaltime">—</strong></div><div><small>Piezas totales</small><strong id="totalpieces">—</strong></div></div></div>
     <div id="quoteproblem" class="note" hidden></div>
     <h4 class="subsection-title">Tres precios de venta sugeridos por pieza</h4>
-    <div class="offers">
-      <div class="offer"><span class="offer-name">Costo Económico</span><strong id="sale-economic">—</strong><span id="profit-economic" class="offer-profit">—</span><span id="margin-economic" class="hint">—</span></div>
-      <div class="offer featured"><span class="offer-name">Costo Recomendado</span><strong id="sale-recommended">—</strong><span id="profit-recommended" class="offer-profit">—</span><span id="margin-recommended" class="hint">—</span></div>
-      <div class="offer"><span class="offer-name">Costo Premium</span><strong id="sale-premium">—</strong><span id="profit-premium" class="offer-profit">—</span><span id="margin-premium" class="hint">—</span></div>
+    <div class="offers" role="radiogroup" aria-label="Elegir precio de cotización">
+      <label class="offer quote-offer" data-quote-offer="economic"><span class="quote-offer-heading"><input type="radio" name="quote-tier" value="economic"><span class="offer-name">Costo Económico</span></span><strong id="sale-economic">—</strong><span id="profit-economic" class="offer-profit">—</span><span id="margin-economic" class="hint">—</span></label>
+      <label class="offer quote-offer selected" data-quote-offer="recommended"><span class="quote-offer-heading"><input type="radio" name="quote-tier" value="recommended" checked><span class="offer-name">Costo Recomendado</span></span><strong id="sale-recommended">—</strong><span id="profit-recommended" class="offer-profit">—</span><span id="margin-recommended" class="hint">—</span></label>
+      <label class="offer quote-offer" data-quote-offer="premium"><span class="quote-offer-heading"><input type="radio" name="quote-tier" value="premium"><span class="offer-name">Costo Premium</span></span><strong id="sale-premium">—</strong><span id="profit-premium" class="offer-profit">—</span><span id="margin-premium" class="hint">—</span></label>
     </div>
+    <div class="quote-selection-summary" aria-live="polite">
+      <div><small>Precio seleccionado por pieza</small><strong id="selected-quote-price">—</strong></div>
+      <div><small>Venta total del lote</small><strong id="selected-quote-total">—</strong></div>
+      <div><small>Utilidad estimada del lote</small><strong id="selected-quote-profit">—</strong></div>
+    </div>
+    <div class="quote-save-area"><button class="btn primary" id="save-quote-product" type="button">+ Guardar producto en el Catálogo 3D</button><p class="hint" id="quote-save-help">El precio y la utilidad corresponderán a la opción seleccionada. Los costos se guardarán como referencia.</p></div>
     <p class="hint">El margen recomendado se configura en Ajustes. Económico usa 15 puntos porcentuales menos y Premium 15 puntos más (mínimo 0%, máximo 95%). El porcentaje es utilidad sobre el precio de venta, no recargo sobre el costo.</p>
     <h4 class="subsection-title">Desglose de costos del lote</h4>
     <div class="scroll quote-scroll"><table class="table"><thead><tr><th>Concepto</th><th class="num">Costo del lote</th></tr></thead><tbody id="quotebreakdown"></tbody></table></div>
@@ -170,7 +174,7 @@
   <div class="section-head"><div><h2 class="page-title">Registrar venta</h2><p class="subhead">Una venta puede incluir varios productos. Los precios y costos se guardan como fotografía de la operación.</p></div><button class="btn" data-go="ventas" type="button">Volver al historial</button></div>
   <form id="sales-form">
     <div class="panel"><div class="panel-head"><h3>Información del pedido</h3></div><div class="formgrid">
-      <div class="field"><label for="sale-client">Cliente *</label><input id="sale-client" maxlength="150" minlength="2" required placeholder="Nombre del comprador"></div>
+      <div class="field"><label for="sale-client">Cliente *</label><div class="client-autocomplete"><input id="sale-client" maxlength="150" minlength="2" required placeholder="Nombre del comprador" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="sale-client-suggestions"><div id="sale-client-suggestions" class="client-suggestions" role="listbox" hidden></div></div><span class="hint">Escribe para ver coincidencias o registra un cliente nuevo.</span></div>
       <div class="field"><label for="sale-date">Fecha de venta *</label><input id="sale-date" type="date" required></div>
       <div class="field"><label for="sale-stage">Estatus de Venta</label><select id="sale-stage"><option value="registrado">Registrado</option><option value="elaboracion">En elaboración</option><option value="listo">Listo para entregar</option><option value="entregado">Entregado</option></select></div>
       <div class="field wide"><label class="sale-gift-option" for="sale-courtesy"><input type="checkbox" id="sale-courtesy"><span><strong>Cortesía / regalo (no se cobrará al cliente)</strong><small>Actívalo únicamente si el pedido será gratuito. El pago recibido quedará en $0.00.</small></span></label></div>
@@ -232,7 +236,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.6.2 · Datos locales · Sin sincronización automática con Google Sheets</footer>
+<footer class="foot">SubliGoris Suite · v0.6.3 · Datos locales · Sin sincronización automática con Google Sheets</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
