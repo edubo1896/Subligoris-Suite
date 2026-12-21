@@ -143,8 +143,52 @@ function updateSalePreview(){
   s$('sale-preview-total').textContent=sMoney(courtesy?0:sum);
   s$('sale-lines').querySelectorAll('[data-sale-line]').forEach((card,i)=>{const line=rows[i];card.querySelector('[data-sale-row-total]').textContent=sMoney(asMoney((line.quantity||0)*(line.unitPrice||0)+(line.extraCharge||0)-(line.discount||0)))});
 }
+// Coincidencias obtenidas del historial real: permite seleccionar o escribir un cliente nuevo.
+let clientSuggestionIndex=-1;
+function sClientMatches(query){
+  const normalized=normalizeName(query),unique=new Map();
+  if(!normalized)return [];
+  for(const sale of salesState.records){
+    const name=String(sale.client||'').trim(),key=normalizeName(name);
+    if(key&&key.includes(normalized)&&!unique.has(key))unique.set(key,name);
+  }
+  return [...unique.values()].sort((a,b)=>{
+    const prefixA=normalizeName(a).startsWith(normalized)?0:1;
+    const prefixB=normalizeName(b).startsWith(normalized)?0:1;
+    return prefixA-prefixB||a.localeCompare(b,'es',{sensitivity:'base'});
+  }).slice(0,8);
+}
+function sHideClientSuggestions(){
+  s$('sale-client-suggestions').hidden=true;
+  s$('sale-client').setAttribute('aria-expanded','false');
+  s$('sale-client').removeAttribute('aria-activedescendant');
+  clientSuggestionIndex=-1;
+}
+function sShowClientSuggestions(){
+  const matches=sClientMatches(s$('sale-client').value),box=s$('sale-client-suggestions');
+  box.innerHTML=matches.map((name,i)=>`<button type="button" role="option" id="sale-client-option-${i}" aria-selected="false" data-client-suggestion="${sHtml(name)}">${sHtml(name)}</button>`).join('');
+  box.hidden=matches.length===0;
+  s$('sale-client').setAttribute('aria-expanded',String(matches.length>0));
+  clientSuggestionIndex=-1;
+}
+function sCommitClientSuggestion(button){
+  s$('sale-client').value=button.dataset.clientSuggestion;
+  sHideClientSuggestions();s$('sale-client').focus();
+}
+function sHandleClientKeys(e){
+  const box=s$('sale-client-suggestions');
+  if(e.key==='Escape'){sHideClientSuggestions();return;}
+  if(box.hidden)return;
+  const buttons=[...box.querySelectorAll('[data-client-suggestion]')];
+  if(!buttons.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();clientSuggestionIndex=(clientSuggestionIndex+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+    buttons.forEach((b,i)=>b.setAttribute('aria-selected',String(i===clientSuggestionIndex)));
+    s$('sale-client').setAttribute('aria-activedescendant',buttons[clientSuggestionIndex].id);
+  }else if(e.key==='Enter'&&clientSuggestionIndex>=0){e.preventDefault();sCommitClientSuggestion(buttons[clientSuggestionIndex]);}
+}
 function sResetForm(){
-  s$('sales-form').reset();s$('sale-lines').innerHTML='';salesLineNo=0;
+  s$('sales-form').reset();sHideClientSuggestions();s$('sale-lines').innerHTML='';salesLineNo=0;
   const now=new Date(),localDay=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
   s$('sale-date').value=localDay;s$('sale-initial-paid').disabled=false;s$('sale-courtesy').closest('.sale-gift-option').classList.remove('selected');salesNewRow();
 }
@@ -179,6 +223,12 @@ export function initSalesUI({getCatalog,go,toast}){
   s$('sales-rows').addEventListener('click',e=>{const btn=e.target.closest('[data-sale-action]');if(!btn)return;const id=btn.dataset.saleId;
     if(btn.dataset.saleAction==='view')showSaleDetail(id);
   });
+  s$('sale-client').addEventListener('input',sShowClientSuggestions);
+  s$('sale-client').addEventListener('focus',sShowClientSuggestions);
+  s$('sale-client').addEventListener('keydown',sHandleClientKeys);
+  s$('sale-client-suggestions').addEventListener('pointerdown',e=>{if(e.target.closest('[data-client-suggestion]'))e.preventDefault()});
+  s$('sale-client-suggestions').addEventListener('click',e=>{const b=e.target.closest('[data-client-suggestion]');if(b)sCommitClientSuggestion(b)});
+  document.addEventListener('click',e=>{if(!e.target.closest('.client-autocomplete'))sHideClientSuggestions()});
   s$('sale-add-line').onclick=salesNewRow;
   s$('sale-lines').addEventListener('click',e=>{if(!e.target.closest('[data-sales-remove]'))return;const card=e.target.closest('[data-sale-line]');if(s$('sale-lines').children.length===1){sToast('Una venta necesita al menos un producto.');return}card.remove();updateSalePreview()});
   s$('sale-lines').addEventListener('change',e=>{const card=e.target.closest('[data-sale-line]');if(card&&e.target.dataset.saleField==='catalogProduct')sHandleProductChange(card);else updateSalePreview()});
