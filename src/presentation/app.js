@@ -2,14 +2,14 @@ import {QUOTE_MERCHANDISE_ID} from '../data/defaults.js';
 import {supplyCatalog,createCustomSupply} from '../domain/supply-catalog.js';
 import {merchandiseAssociationCount,assertMerchandiseCanDeactivate} from '../domain/merchandise.js';
 import {upsertMerchandise,deactivateMerchandise,reactivateMerchandise} from '../application/merchandise-service.js';
-import {quoteExtraLines} from '../application/quote-service.js';
+import {quoteExtraLines,saveQuotedProduct} from '../application/quote-service.js';
 import {NUMERIC_CONFIG_KEYS,normalizeConfiguration,buildConfiguration} from '../application/configuration-service.js';
 import {supplyUnitCost,parseSupplyEntry} from '../domain/supplies.js';
 import {initTooltips} from './tooltips.js';
 import {normalizeName} from '../domain/text.js';
 import {normalizeData,productSeasonId,typeAssociationCount,assertTypeCanDeactivate,assertPrice} from '../domain/catalog.js';
 import {saveProduct,upsertMaster,deactivate,reactivate,setSeasonForProducts} from '../application/catalog-service.js';
-import {calculateQuote} from '../domain/quote.js';
+import {calculateQuote,selectQuoteOffer} from '../domain/quote.js';
 import {loadCatalog,persistCatalog,loadConfig,persistConfig} from '../infrastructure/local-storage.js';
 import {initSalesUI,getSalesBackup,restoreSalesBackup} from './sales-ui.js';
 
@@ -46,6 +46,9 @@ function renderHome(){$('homeactive').textContent=data.products.filter(p=>p.acti
 function refillSelect(el,options,chosen,placeholder){el.innerHTML=(placeholder===undefined?'':`<option value="">${html(placeholder)}</option>`)+options.map(x=>`<option value="${html(x.id)}">${html(x.name)}${x.active?'':' (inactivo)'}</option>`).join('');if(chosen!==undefined&&chosen!==null&&[...el.options].some(o=>o.value===chosen))el.value=chosen}
 function refreshSelectors(){
   const catValue=$('category').value,seasonValue=$('seasonfilter').value,productValue=$('productcat').value,bulkValue=$('bulkseason').value,formSeasonValue=$('productseason').value;
+  const quoteType=$('quote-type').value,quoteSeason=$('quote-season').value;
+  refillSelect($('quote-type'),data.types.filter(t=>t.active),quoteType,'Selecciona un tipo');
+  refillSelect($('quote-season'),data.seasons.filter(t=>t.active),quoteSeason,'Sin temporada');
   refillSelect($('category'),data.types,catValue,'Todos los tipos');refillSelect($('seasonfilter'),data.seasons,seasonValue,'Todas las temporadas');
   const avail=data.types.filter(t=>t.active||t.id===productValue);refillSelect($('productcat'),avail,productValue,'Selecciona un tipo');
   refillSelect($('bulkseason'),data.seasons.filter(s=>s.active),bulkValue,'Elegir temporada');
@@ -227,16 +230,17 @@ function renderExtras(){
   $('extraswarning').textContent='Solo se incluirán en el costo los Extras y los insumos de Entrega que marques. Los campos no seleccionados permanecen en 0.';
 }
 function breakdownRow(label,number,strong=false){return `<tr ${strong?'class="breakdown-total"':''}><td>${html(label)}</td><td class="num">${money(number)}</td></tr>`}
+let latestQuote=null,latestQuoteIsValid=false;
 function calc(){
-  const advanced=$('advanced').checked;
-  document.querySelectorAll('.detail').forEach(x=>x.classList.toggle('hide',!advanced));
-  const keys=['grams','factor','supports','purge','hoursPerPlate','plates','piecesPerPlate','modeling','packaging'];
+  const keys=['grams','factor','hoursPerPlate','plates','piecesPerPlate'];
   const inputs=Object.fromEntries(keys.map(id=>[id,val(id)]));
   const {lines,missingDelivery}=quoteExtraLines(config,currentExtraSelections(),QUOTE_MERCHANDISE_ID);
-  const result=calculateQuote({...inputs,advanced},config,lines);
+  const result=calculateQuote(inputs,config,lines);
+  latestQuote=result;
   const missingOptional=result.pricedExtras.filter(x=>x.selected&&!x.delivery&&x.unitCost===null).map(x=>x.name);
   const missing=[...missingDelivery,...missingOptional];
   const valid=missing.length===0;
+  latestQuoteIsValid=valid;
   $('productionsummary').textContent=`${result.plates} placa(s) × ${val('hoursPerPlate')} h = ${result.totalHours.toFixed(2)} h totales  ·  ${result.plates} placa(s) × ${result.piecesPerPlate} pieza(s) = ${result.pieces} piezas`;
   $('totaltime').textContent=`${result.totalHours.toFixed(2)} h`;
   $('totalpieces').textContent=String(result.pieces);
@@ -250,21 +254,43 @@ function calc(){
     $(`profit-${key}`).textContent=valid?`Utilidad por pieza: ${money(item.profit)}`:'—';
     $(`margin-${key}`).textContent=valid?`Margen de utilidad: ${item.margin.toFixed(1)}%`:'Margen pendiente';
   }
+  const selectedTier=document.querySelector('input[name="quote-tier"]:checked')?.value||'recommended';
+  const chosen=result.offers[selectedTier].price>0?selectQuoteOffer(result,selectedTier):null;
+  if(!chosen)latestQuoteIsValid=false;
+  $('selected-quote-price').textContent=valid&&chosen?money(chosen.price):'—';
+  $('selected-quote-total').textContent=valid&&chosen?money(chosen.lotTotal):'—';
+  $('selected-quote-profit').textContent=valid&&chosen?money(chosen.lotProfit):'—';
+  document.querySelectorAll('[data-quote-offer]').forEach(el=>el.classList.toggle('selected',el.dataset.quoteOffer===selectedTier));
+  $('quote-save-help').textContent=!valid?'Completa los costos pendientes para poder guardar esta cotización.':!chosen?'El costo calculado es cero: revisa los datos y los costos antes de guardar.':'El precio y la utilidad se guardarán según la opción seleccionada. Los costos calculados quedan registrados como referencia.';
   const b=result.breakdown;
   const rows=[
     ['Filamento (incluye gramaje adicional)',b.materialCost],
     ['Electricidad',b.electricityCost],['Desgaste de impresora',b.wearCost],
     ['Preparación de placas',b.preparationCost],['Mano de obra activa',b.laborCost],
-    ...(b.modelingCost?[['Modelado',b.modelingCost]]:[]),
-    ...(b.packagingCost?[['Empaque adicional',b.packagingCost]]:[]),
     ['Reserva para fallos (solo producción)',b.reserveCost]
   ];
   $('quotebreakdown').innerHTML=rows.map(([label,amount])=>breakdownRow(label,amount)).join('')+
     result.pricedExtras.filter(x=>x.units>0).map(x=>breakdownRow(`${x.delivery?'Entrega':'Extra'}: ${x.name} · ${x.units} × ${x.unitCost===null?'pendiente':money(x.unitCost)}`,x.total)).join('')+
     breakdownRow('Total de costos del lote',valid?result.cost:null,true);
   result.pricedExtras.forEach(x=>{const node=$(`extra-total-${x.id}`);if(node)node.textContent=x.units>0?`${x.units} unidad(es) · ${x.total===null?'Pendiente':money(x.total)}`:'No seleccionado · 0 unidades'});
-  $('details').textContent=`Material estimado: ${result.grams.toFixed(1)} g · ${result.plates} placa(s) · ${result.pieces} pieza(s) · ${val('colors')} color(es). La reserva se aplica a producción; los extras se agregan después. El modo rápido no detecta soportes ni purga por separado.`;
+  $('details').textContent=`Material estimado (incluye soportes y purga capturados en el gramaje): ${result.grams.toFixed(1)} g · ${result.plates} placa(s) · ${result.pieces} pieza(s) · ${val('colors')} color(es). La reserva se aplica a producción; los extras se agregan después.`;
 }
+$('save-quote-product').addEventListener('click',()=>{
+  try{
+    if(!latestQuoteIsValid)throw new Error('Faltan configurar costos de insumos para guardar la cotización.');
+    const tier=document.querySelector('input[name="quote-tier"]:checked')?.value||'recommended';
+    const p=saveQuotedProduct(data,{name:$('quotename').value,typeId:$('quote-type').value,seasonId:$('quote-season').value},latestQuote,tier);
+    if(!save()){
+      data.products=data.products.filter(x=>x.id!==p.id);
+      return;
+    }
+    editingProduct=null;selectedIds.clear();
+    $('search').value=p.name;
+    $('category').value='';$('seasonfilter').value='';$('statusfilter').value='active';
+    go('catalogo');
+    toast(`Producto guardado con precio ${selectQuoteOffer(latestQuote,tier).name.toLowerCase()}: ${money(p.price)}.`);
+  }catch(err){toast(err.message)}
+});
 // Delegación: los Extras se generan dinámicamente y deben responder a cambios
 // del checkbox tanto en Chrome de escritorio como en navegadores móviles.
 $('cotizador').addEventListener('change',event=>{
