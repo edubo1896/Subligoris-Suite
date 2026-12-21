@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {titleCase} from '../src/domain/text.js';
 import {normalizeData,assertPrice,assertTypeCanDeactivate,productSeasonId} from '../src/domain/catalog.js';
 import {saveProduct,upsertMaster,deactivate,reactivate,setSeasonForProducts} from '../src/application/catalog-service.js';
-import {calculateQuote} from '../src/domain/quote.js';
+import {calculateQuote,selectQuoteOffer} from '../src/domain/quote.js';
 import {SUPPLY_ITEMS,DEFAULT_MERCHANDISE} from '../src/data/defaults.js';
-import {quoteExtraLines} from '../src/application/quote-service.js';
+import {quoteExtraLines,saveQuotedProduct} from '../src/application/quote-service.js';
 import {upsertMerchandise,deactivateMerchandise,reactivateMerchandise} from '../src/application/merchandise-service.js';
 import {merchandiseAssociationCount} from '../src/domain/merchandise.js';
 import {supplyUnitCost,parseSupplyEntry,normalizeSupplySettings} from '../src/domain/supplies.js';
@@ -302,4 +302,49 @@ test('un nuevo insumo puede clasificarse como Entrega y aparecer en todas las me
  const fromSublim=quoteExtraLines(cfg,{ins_abc999876:{selected:true,quantityPerLot:1}},'mer_sublim');
  assert.equal(from3D.lines.find(x=>x.id==='ins_abc999876').unitCost,.5);
  assert.equal(fromSublim.lines.find(x=>x.id==='ins_abc999876').delivery,true);
+});
+
+test('elegir nivel de precio no modifica el costo, calcula importe y utilidad del lote',()=>{
+  const q=calculateQuote({grams:145,factor:1.5,hoursPerPlate:6,plates:2,piecesPerPlate:3},{filament:300,electricity:1,wear:2,prep:5,laborrate:50,activehours:1,reserve:10,margin:50});
+  const original=q.cost;
+  const economic=selectQuoteOffer(q,'economic'),recommended=selectQuoteOffer(q,'recommended'),premium=selectQuoteOffer(q,'premium');
+  assert.ok(economic.price<recommended.price);assert.ok(recommended.price<premium.price);
+  assert.equal(q.cost,original);
+  assert.equal(recommended.lotTotal,Math.round(recommended.price*6*100)/100);
+  assert.equal(recommended.lotProfit,Math.round((recommended.price*6-q.cost)*100)/100);
+  assert.throws(()=>selectQuoteOffer(q,'unknown'),/nivel/);
+});
+
+test('guardar cotización crea un producto con precio elegido y costos reales compatibles con ventas',()=>{
+  const catalog=mk(),config={filament:300,electricity:1,wear:2,prep:5,laborrate:60,activehours:.5,reserve:10,margin:50};
+  const quote=calculateQuote({grams:200,factor:1,plates:2,piecesPerPlate:4,hoursPerPlate:4},config);
+  const product=saveQuotedProduct(catalog,{name:'Llavero de prueba 3D',typeId:'type_1',seasonId:'season_1'},quote,'premium');
+  assert.equal(product.price,selectQuoteOffer(quote,'premium').price);
+  assert.equal(product.quoteSnapshot.tier,'premium');
+  assert.equal(product.quoteSnapshot.lotTotal,selectQuoteOffer(quote,'premium').lotTotal);
+  assert.equal(product.gain,Math.round((product.price-quote.unit)*100)/100);
+  assert.ok(Math.abs(product.supplyAmount+product.laborAmount-quote.unit)<.011);
+  assert.equal(product.source,'quote_3d');
+  assert.equal(product.seasonId,'season_1');
+  assert.match(product.notes,/Cotización 3D/);
+  const restored=normalizeData(catalog);
+  assert.equal(restored.products.find(p=>p.id===product.id).quoteSnapshot.tier,'premium');
+  assert.throws(()=>saveQuotedProduct(catalog,{name:'LLAVERO DE PRUEBA 3D',typeId:'type_1'},quote,'recommended'),/Ya existe/);
+});
+
+test('cotización no guarda sin tipo, nombre, precio válido ni extras sin costo',()=>{
+  const catalog=mk(),cfg={filament:300,electricity:.5,wear:2,prep:5,laborrate:0,activehours:0,reserve:10,margin:50};
+  const q=calculateQuote({grams:100,factor:1,plates:1,piecesPerPlate:1,hoursPerPlate:5},cfg);
+  assert.throws(()=>saveQuotedProduct(catalog,{name:'',typeId:'type_1'},q),/nombre/);
+  assert.throws(()=>saveQuotedProduct(catalog,{name:'Llavero test',typeId:''},q),/tipo/);
+  const missing=calculateQuote({grams:100,factor:1,plates:1,piecesPerPlate:1,hoursPerPlate:5},cfg,[{id:'bolsa_grande',selected:true,delivery:true,quantityPerLot:1,unitCost:null}]);
+  assert.throws(()=>saveQuotedProduct(catalog,{name:'Llavero test',typeId:'type_1'},missing),/costos pendientes/);
+  assert.throws(()=>selectQuoteOffer(calculateQuote({grams:0,factor:1,plates:1,piecesPerPlate:1,hoursPerPlate:0},{filament:0,electricity:0,wear:0,prep:0,laborrate:0,activehours:0,reserve:0,margin:50}),'recommended'),/precio válido/);
+});
+
+test('los antiguos campos detallados se ignoran aunque aparezcan en datos heredados',()=>{
+  const cfg={filament:300,electricity:0,wear:0,prep:0,laborrate:0,activehours:0,reserve:0,margin:50};
+  const base=calculateQuote({grams:100,factor:1,plates:1,piecesPerPlate:1,hoursPerPlate:1},cfg);
+  const legacy=calculateQuote({grams:100,factor:1,plates:1,piecesPerPlate:1,hoursPerPlate:1,advanced:true,supports:500,purge:500,modeling:300,packaging:150},cfg);
+  assert.equal(legacy.cost,base.cost);assert.equal(legacy.grams,100);
 });
