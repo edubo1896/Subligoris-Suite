@@ -15,15 +15,13 @@ export function calculateQuote(input,config,extras=[]){
   const hoursPerPlate=input.hoursPerPlate===undefined?null:nonnegative(input.hoursPerPlate);
   const totalHours=hoursPerPlate===null?nonnegative(input.hours):hoursPerPlate*plates;
   // El gramaje se captura como TOTAL DEL LOTE, sin multiplicarlo por placas.
-  const grams=nonnegative(input.grams)*nonnegative(input.factor)+(input.advanced?nonnegative(input.supports)+nonnegative(input.purge):0);
+  const grams=nonnegative(input.grams)*nonnegative(input.factor);
   const materialCost=grams*nonnegative(config.filament)/1000;
   const electricityCost=totalHours*nonnegative(config.electricity);
   const wearCost=totalHours*nonnegative(config.wear);
   const preparationCost=plates*nonnegative(config.prep);
   const laborCost=nonnegative(config.laborrate)*nonnegative(config.activehours);
-  const modelingCost=input.advanced?nonnegative(input.modeling):0;
-  const packagingCost=input.advanced?nonnegative(input.packaging):0;
-  const productionSubtotal=materialCost+electricityCost+wearCost+preparationCost+laborCost+modelingCost+packagingCost;
+  const productionSubtotal=materialCost+electricityCost+wearCost+preparationCost+laborCost;
   const reserveCost=productionSubtotal*nonnegative(config.reserve)/100;
   let optionalExtrasCost=0,deliveryExtrasCost=0;
   const pricedExtras=extras.map(x=>{
@@ -42,7 +40,16 @@ export function calculateQuote(input,config,extras=[]){
     // Alias compatibles con otras integraciones.
     sale:recommended.price,profit:recommended.profit,
     offers:{economic,recommended,premium},pricedExtras,
-    breakdown:{materialCost,electricityCost,wearCost,preparationCost,laborCost,modelingCost,packagingCost,
+    breakdown:{materialCost,electricityCost,wearCost,preparationCost,laborCost,
       productionSubtotal,reserveCost,optionalExtrasCost,deliveryExtrasCost}
   };
+}
+
+// El nivel elegido cambia el precio y la utilidad, nunca los costos de producción.
+export function selectQuoteOffer(quote,tier='recommended'){
+  if(!['economic','recommended','premium'].includes(tier))throw new Error('Selecciona un nivel de precio válido.');
+  const offer=quote?.offers?.[tier];
+  if(!offer||!Number.isFinite(offer.price)||offer.price<=0||!Number.isFinite(quote.cost)||!Number.isFinite(quote.unit)||!Number.isFinite(quote.pieces)||quote.pieces<=0)
+    throw new Error('La cotización no tiene un precio válido para guardar.');
+  return {tier,...offer,lotTotal:Math.round(offer.price*quote.pieces*100)/100,lotProfit:Math.round((offer.price*quote.pieces-quote.cost)*100)/100};
 }
