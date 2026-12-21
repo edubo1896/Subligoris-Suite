@@ -1,3 +1,34 @@
+# SubliGoris Suite v0.6.3 — Cotizador y búsqueda de clientes
+
+## Cambios frente a v0.6.2
+
+- **Cotizador 3D:** las tarjetas de Costo Económico, Costo Recomendado y Costo Premium son seleccionables. Se actualizan el precio por pieza, venta total del lote y utilidad estimada del lote. Los costos reales de producción no cambian al elegir el nivel de precio.
+- **Guardar producto en Catálogo 3D:** escribe nombre, selecciona un tipo de producto (y temporada opcional), elige el precio y pulsa **Guardar producto en el Catálogo 3D**. Se conserva el nivel de precio, un resumen y la fotografía de costos del lote; se usa la utilidad real derivada de esta cotización, en lugar de aplicar el reparto 50/25/25 del registro manual. Se evita crear un duplicado activo con el mismo nombre y tipo. La aplicación no permite guardar con costos de insumos seleccionados sin configurar.
+- **Campos retirados:** Modo detallado, Soportes extra, Purga + torre extra, Modelado adicional y Empaque adicional. Captura en Gramaje estimado del lote completo el material real, incluidos soportes y purga, o usa el factor de estimación móvil.
+- **Registrar venta:** el campo Cliente muestra hasta ocho coincidencias de las ventas guardadas conforme escribes, con selección táctil y teclado; puedes escribir nombres nuevos libremente.
+- **Persistencia:** sin cambios en las claves `sg_suite_3d_05`, `sg_suite_costs_05` y `sg_suite_sales_06`, compatibles con tus respaldos anteriores. El ZIP público contiene semillas privadas vacías.
+
+## Archivos modificados desde v0.6.2
+
+- `index.html`
+- `assets/styles.css`
+- `src/domain/quote.js`
+- `src/application/quote-service.js`
+- `src/presentation/app.js`
+- `src/presentation/sales-ui.js`
+- `tests/catalog.test.mjs`
+- `scripts/build-standalone.mjs`
+- `package.json`
+- `README.md`
+
+Ningún archivo nuevo. Los demás archivos no cambian.
+
+## Pruebas
+
+`npm test` y `npm run build`. Publica en GitHub Pages solo el ZIP público. Nunca subas el HTML privado que contiene los nombres de clientes y los precios del catálogo.
+
+---
+
 # SubliGoris Suite v0.6.2 — Edición de estados y simplificación de ventas
 
 ## Cambios desde v0.6.1
