@@ -137,3 +137,14 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 .client-suggestions button:last-child{border-bottom:0}
 .client-suggestions button:hover,.client-suggestions button[aria-selected="true"]{background:#eaf6f4;color:#115e57}
 @media(max-width:720px){.quote-selection-summary{grid-template-columns:1fr}.quote-save-area .btn{width:100%}}
+
+/* v0.6.4 · Resultado y desglose sensibles al nivel de venta elegido. */
+.quote-dynamic-result{border-color:#a9ded2;background:linear-gradient(120deg,#f0faf6,#f7fbfa)}
+.quote-dynamic-result>#quote-result-label{display:block;color:#376961;font-weight:750;font-size:13px}
+.quote-result-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.quote-result-metrics>div{min-width:0}
+.quote-result-metrics strong{overflow-wrap:anywhere;font-size:clamp(16px,2.4vw,21px)}
+.quote-sales-row td{border-top:1px solid #cce3df;background:#f7fbfa}
+.quote-sales-highlight td{background:#e1f4ec;color:#125e51;font-weight:800}
+.quote-profit-row td{background:#f3faf6;color:#20644f;font-weight:750}
+@media(max-width:590px){.quote-result-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.quote-dynamic-result .amount{font-size:26px}}
