@@ -10,7 +10,7 @@
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.6.3</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.6.4</span></div>
     <div class="eyebrow">Administración comercial</div>
     <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones y ventas en una misma plataforma.</p>
   </div>
@@ -120,7 +120,7 @@
     <p class="hint" id="extraswarning"></p>
   </div>
   <div class="panel"><div class="panel-head"><h3>Resultado estimado</h3><span class="pill">MXN</span></div>
-    <div class="result"><small>Costo total del lote (incluye reserva y extras)</small><div class="amount" id="cost">—</div><div class="breakdown breakdown-compact"><div><small>Costo por pieza</small><strong id="unitcost">—</strong></div><div><small>Tiempo total</small><strong id="totaltime">—</strong></div><div><small>Piezas totales</small><strong id="totalpieces">—</strong></div></div></div>
+    <div class="result quote-dynamic-result" aria-live="polite"><small id="quote-result-label">Venta estimada del lote · Costo Recomendado</small><div class="amount" id="result-lot-sale">—</div><div class="breakdown breakdown-compact quote-result-metrics"><div><small>Costo real del lote (incluye reserva y extras)</small><strong id="cost">—</strong></div><div><small>Costo por pieza</small><strong id="unitcost">—</strong></div><div><small>Utilidad estimada del lote</small><strong id="result-lot-profit">—</strong></div><div><small>Margen de utilidad seleccionado</small><strong id="result-margin">—</strong></div><div><small>Tiempo total</small><strong id="totaltime">—</strong></div><div><small>Piezas totales</small><strong id="totalpieces">—</strong></div></div></div>
     <div id="quoteproblem" class="note" hidden></div>
     <h4 class="subsection-title">Tres precios de venta sugeridos por pieza</h4>
     <div class="offers" role="radiogroup" aria-label="Elegir precio de cotización">
@@ -136,7 +136,8 @@
     <div class="quote-save-area"><button class="btn primary" id="save-quote-product" type="button">+ Guardar producto en el Catálogo 3D</button><p class="hint" id="quote-save-help">El precio y la utilidad corresponderán a la opción seleccionada. Los costos se guardarán como referencia.</p></div>
     <p class="hint">El margen recomendado se configura en Ajustes. Económico usa 15 puntos porcentuales menos y Premium 15 puntos más (mínimo 0%, máximo 95%). El porcentaje es utilidad sobre el precio de venta, no recargo sobre el costo.</p>
     <h4 class="subsection-title">Desglose de costos del lote</h4>
-    <div class="scroll quote-scroll"><table class="table"><thead><tr><th>Concepto</th><th class="num">Costo del lote</th></tr></thead><tbody id="quotebreakdown"></tbody></table></div>
+    <p class="hint">Los costos de producción permanecen iguales en los tres niveles. El precio de venta, el importe del lote y la utilidad cambian según tu selección.</p>
+    <div class="scroll quote-scroll" aria-live="polite"><table class="table"><thead><tr><th>Concepto</th><th class="num">Importe (MXN)</th></tr></thead><tbody id="quotebreakdown"></tbody></table></div>
     <p class="foot" id="details"></p>
   </div>
 </section>
@@ -236,7 +237,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.6.3 · Datos locales · Sin sincronización automática con Google Sheets</footer>
+<footer class="foot">SubliGoris Suite · v0.6.4 · Datos locales · Sin sincronización automática con Google Sheets</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
