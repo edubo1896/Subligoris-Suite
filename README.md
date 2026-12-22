@@ -1,4 +1,12 @@
-# SubliGoris Suite v0.6.3 — Cotizador y búsqueda de clientes
+# SubliGoris Suite v0.6.4 — Resultado financiero sincronizado
+
+## Corrección v0.6.4
+
+- En **Resultado estimado**, el importe principal ahora es la **venta estimada del lote** con el nivel elegido. Se actualizan al instante la utilidad del lote y el margen; los costos reales del lote, el costo por pieza, el tiempo y las piezas permanecen visibles.
+- En **Desglose de costos del lote**, los renglones de producción no cambian al seleccionar un nivel, porque no varían por el precio de venta. Sí cambian **Precio por pieza**, **Venta total del lote**, **Utilidad estimada del lote** y **Margen seleccionado** en función de Económico, Recomendado o Premium.
+- La capa **Domain** sigue calculando los tres precios y la capa **Presentation** solo representa el nivel activo; se reutiliza la cotización calculada al cambiar de opción. Guardar en catálogo toma el mismo nivel seleccionado.
+- Se añadieron pruebas de interfaz para validar los tres cambios y la invariabilidad de costos.
+
 
 ## Cambios frente a v0.6.2
 
@@ -154,4 +162,4 @@ El proyecto publicable no contiene nombres de clientes, ventas históricas ni pr
 ### Verificación de esta actualización
 
 Se ejecutaron 35 pruebas de Node.js y pruebas de interfaz en Chromium con almacenamiento simulado para filtros combinados, recálculo de indicadores y captura de ventas con múltiples partidas. No se alteró el esquema de `localStorage`.
-[Uploading README.md…]()
+}[README.md](https://github.com/user-attachments/files/36684203/README.md)
