@@ -1,3 +1,79 @@
+# SubliGoris Suite v0.7.0 — Programa de Lealtad
+
+## Novedades de esta versión
+
+Nueva pantalla **Programa de Lealtad** en el menú y en Inicio; conserva la identidad visual de Catálogo de Precios 3D, funciona en móvil y escritorio. La versión v0.6.4 (catálogo, cotizador, Ventas y Pedidos, Ajustes) continúa disponible sin cambios de lógica.
+
+### Reglas del programa
+
+- **8 sellos** para completar la tarjeta y reclamar **1 regalo** de la lista de productos de regalo activos.
+- **1 sello por cada $100 MXN acumulados**. Los centavos se almacenan como números enteros, no se redondean prematuramente.
+- Una compra de $80 produce 0 sellos y deja $80 de saldo; otra de $220 acumula un total de $300, entrega **3 sellos** y deja saldo $0.
+- Una compra de $350 entrega **3 sellos** y deja **$50** a favor de la siguiente compra.
+- Al completar los 8 sellos se habilita el canje. Se confirma el regalo; se guardan cliente, nombre del regalo y fecha en el historial; los sellos regresan a **0/8** y se **conserva el saldo pendiente**.
+- Si una compra supera los $100 necesarios para completar el octavo sello, se acumula el dinero sobrante como saldo reservado y no se pierden esos importes. Después del canje, una siguiente compra aplica ese saldo y genera los sellos correspondientes al nuevo ciclo. Por ejemplo: 7 sellos + $50 + $350 => 8 sellos + $300 reservados. Al canjear queda 0/8 + $300 reservados; con la siguiente compra de $100 se otorgan 4 sellos.
+- Para esta primera versión las compras se registran **manualmente** en el programa. La vinculación automática con Ventas y Pedidos se reserva para una versión posterior, para evitar acreditaciones duplicadas sin reglas de pago y cortesía definidas.
+
+### Funcionalidades
+
+- Seleccionar clientes existentes en Ventas y Pedidos mediante sugerencias nativas y agregar clientes nuevos; se unifican nombres iguales sin distinción de mayúsculas o acentos.
+- Panel con 8 sellos visuales, barra de progreso, saldo pendiente y monto para el próximo sello.
+- Formulario de compra con importe, referencia opcional y comentarios; muestra vista previa del resultado antes de guardar.
+- La misma **referencia de compra no puede registrarse dos veces** para un mismo cliente. Las referencias son opcionales, así que se recomienda capturarlas siempre.
+- Administración del catálogo de regalos: agregar, editar, activar o desactivar; los regalos inicialmente están **vacíos**, para que el negocio defina cuáles son elegibles. El historial mantiene la fotografía del nombre del regalo, aunque luego sea modificado.
+- Canje con confirmación, requisito estricto de 8 sellos y regalo activo; historial cronológico de compras y canjes, sin edición retroactiva.
+- **Ajustes → Exportar respaldo** incluye `loyalty`. **Ajustes → Importar respaldo** lo recupera. Un respaldo antiguo que no trae `loyalty` conserva los datos de lealtad existentes y no los elimina.
+
+### Almacenamiento y privacidad
+
+- `localStorage` independiente: `sg_suite_loyalty_07`. Las claves anteriores `sg_suite_3d_05`, `sg_suite_costs_05` y `sg_suite_sales_06` permanecen intactas.
+- Los datos viven en el navegador/origen donde se registran; **no se sincronizan automáticamente** con Google Sheets ni entre dispositivos.
+- El archivo **HTML PRIVADO** distribuido aparte incluye los productos y las ventas históricos precargados y nunca debe publicarse.
+- Este **ZIP para GitHub Pages** tiene `src/data/seed-products.js` y `src/data/seed-sales.js` vacíos, sin datos de clientes o precios internos. La lista de regalos parte vacía en todos los casos. Para recuperar tus datos en GitHub Pages, importa un respaldo JSON privado desde Ajustes.
+- No publiques archivos JSON de respaldo ni el HTML privado; contienen información personal de clientes y valores financieros.
+
+### Arquitectura Clean Architecture
+
+| Capa | Implementación |
+| --- | --- |
+| **Domain** | `src/domain/loyalty.js`: validación de importes, progreso de sellos, remanentes, integridad del respaldo. |
+| **Application** | `src/application/loyalty-service.js`: registro de compras, alta/edición/activación de regalos, canjes. |
+| **Infrastructure** | `src/infrastructure/loyalty-storage.js`: `localStorage` y lectura/escritura de estado. |
+| **Presentation** | `src/presentation/loyalty-ui.js`: interfaz, eventos y renderizado. |
+| **Integración** | `src/presentation/app.js`, `index.html`, `assets/styles.css`, `scripts/build-standalone.mjs`. |
+
+### Nuevos archivos frente a v0.6.4
+
+- `src/domain/loyalty.js`
+- `src/application/loyalty-service.js`
+- `src/infrastructure/loyalty-storage.js`
+- `src/presentation/loyalty-ui.js`
+- `tests/loyalty.test.mjs`
+- `tests/loyalty_ui_test.py`
+
+### Archivos modificados frente a v0.6.4
+
+- `index.html`
+- `assets/styles.css`
+- `src/presentation/app.js`
+- `scripts/build-standalone.mjs`
+- `package.json`
+- `README.md`
+
+**No se eliminaron ni cambiaron los módulos existentes de negocio.**
+
+### Pruebas y despliegue
+
+```bash
+npm test          # 50 pruebas unitarias (42 existentes + 8 nuevas)
+npm run build     # Produce un HTML público único en el directorio padre
+python tests/loyalty_ui_test.py  # Requiere Playwright y Chromium locales
+```
+
+En GitHub Pages descomprime el ZIP en la raíz del repositorio y publica la carpeta raíz; `index.html` carga `src/main.js` con `type="module"`. Para pruebas locales con Chrome se recomienda el HTML único público o privado. No se necesita backend.
+
+---
+
 # SubliGoris Suite v0.6.4 — Resultado financiero sincronizado
 
 ## Corrección v0.6.4
@@ -162,4 +238,4 @@ El proyecto publicable no contiene nombres de clientes, ventas históricas ni pr
 ### Verificación de esta actualización
 
 Se ejecutaron 35 pruebas de Node.js y pruebas de interfaz en Chromium con almacenamiento simulado para filtros combinados, recálculo de indicadores y captura de ventas con múltiples partidas. No se alteró el esquema de `localStorage`.
-}[README.md](https://github.com/user-attachments/files/36684203/README.md)
+[Uploading README.md…]()
