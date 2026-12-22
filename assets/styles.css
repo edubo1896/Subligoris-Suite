@@ -148,3 +148,46 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 .quote-sales-highlight td{background:#e1f4ec;color:#125e51;font-weight:800}
 .quote-profit-row td{background:#f3faf6;color:#20644f;font-weight:750}
 @media(max-width:590px){.quote-result-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.quote-dynamic-result .amount{font-size:26px}}
+
+/* v0.7.0 · Programa de lealtad: misma identidad visual, diseño responsivo. */
+.loyalty-main{background:linear-gradient(130deg,#fcfefd 55%,#edf8f6);border-color:#cde8e4;padding:23px}
+.loyalty-topline{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.loyalty-topline .eyebrow{font-size:10px;font-weight:850;letter-spacing:.14em;color:#227b78}
+.loyalty-topline h3{font-size:clamp(19px,2.8vw,27px);margin:8px 0 0;color:#163846;overflow-wrap:anywhere}
+.loyalty-badge{display:inline-flex;align-items:center;background:#173d43;color:#fff;border-radius:30px;padding:9px 13px;font-weight:850;font-size:11px;letter-spacing:.035em}
+.loyalty-customer-field{margin:20px 0 21px;max-width:600px}
+.loyalty-stamps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:11px;margin:15px 0}
+.loyalty-stamp{min-width:0;aspect-ratio:1;display:grid;place-items:center;border:2px dashed #b1ced0;border-radius:50%;background:#fff;color:#88a5ab;font-weight:850;font-size:clamp(13px,2.3vw,25px);transition:background .2s}
+.loyalty-stamp.filled{border:2px solid #21897d;background:#1a857a;color:#fff;box-shadow:0 5px 15px #1a857a26}
+.loyalty-progress{width:100%;height:7px;background:#e1eded;border-radius:99px;overflow:hidden;margin:20px 0}
+.loyalty-progress>div{height:100%;width:0%;background:linear-gradient(90deg,#1a7f78,#52beb2);transition:width .2s}
+.loyalty-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.loyalty-numbers>div{padding:13px 12px;background:#fff;border:1px solid #deebeb;border-radius:11px;min-width:0}
+.loyalty-numbers span{display:block;font-size:11px;color:#587076;line-height:1.4}
+.loyalty-numbers strong{display:block;font-size:clamp(17px,2.6vw,23px);color:#125f58;overflow-wrap:anywhere;margin-top:5px}
+.loyalty-ready{padding:12px 14px;border-radius:12px;background:#ddf5ea;color:#155a46;border:1px solid #a4dec3;font-size:13px;font-weight:800;margin-top:15px}
+.loyalty-columns{display:grid;grid-template-columns:1fr 1fr;gap:15px;align-items:stretch}
+.loyalty-columns .panel{min-width:0}
+.loyalty-columns .field{margin-bottom:14px}
+.loyalty-preview{min-height:57px;background:#eaf7f5;border:1px solid #cde6e0;color:#1f5f5b;border-radius:12px;padding:13px 14px;font-size:13px;line-height:1.55;margin:15px 0}
+.loyalty-preview strong{color:#0e6961}
+.loyalty-full-button{width:100%;min-height:43px}
+.loyalty-gift-art{width:68px;height:68px;display:grid;place-items:center;border-radius:19px;font-size:34px;color:#176f69;background:#e6f5f1;border:1px solid #bfe5d9;margin:15px 0}
+.loyalty-columns .note{margin-top:17px}
+.loyalty-reward-form{background:#f8fbfc;border:1px solid #dfebee;border-radius:15px;padding:17px;margin:13px 0 21px}
+.loyalty-reward-form h4{margin:0 0 14px;font-size:14px;color:#264e57}
+.loyalty-reward-form .actions{margin-top:10px}
+.loyalty-rewards-list{display:grid;gap:10px}
+.loyalty-reward-item{display:flex;align-items:center;gap:13px;border:1px solid #dbe8e9;border-radius:13px;padding:13px;background:#fff;min-width:0}
+.loyalty-reward-item.loyalty-off{background:#f7f8f9;opacity:.75}
+.loyalty-reward-icon{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:12px;background:#e9f8f3;color:#21786e;font-size:23px}
+.loyalty-reward-text{min-width:0;flex:1}
+.loyalty-reward-text strong{display:block;font-size:14px;color:#20414a;overflow-wrap:anywhere}
+.loyalty-reward-text small{display:block;color:#73838a;margin-top:4px;font-size:12px}
+.loyalty-reward-text p{font-size:12px;margin:6px 0 0;color:#5a6e75;overflow-wrap:anywhere}
+.loyalty-reward-actions{display:flex;gap:7px;flex-wrap:wrap}
+.loyalty-history-table{min-width:690px}
+.loyalty-disclaimer{padding:0 5px 10px;line-height:1.6}
+@media(max-width:760px){.loyalty-columns{grid-template-columns:1fr}}
+@media(max-width:590px){.loyalty-main{padding:16px}.loyalty-stamps{gap:5px;margin:18px 0}.loyalty-stamp{border-width:1.5px;font-size:14px}.loyalty-numbers{gap:7px}.loyalty-numbers>div{padding:10px 8px}.loyalty-numbers strong{font-size:16px}.loyalty-numbers span{font-size:10px}.loyalty-reward-item{align-items:flex-start;flex-wrap:wrap}.loyalty-reward-actions{width:100%;justify-content:flex-end}}
+@media(max-width:365px){.loyalty-numbers{grid-template-columns:1fr}.loyalty-numbers strong{font-size:20px}}
