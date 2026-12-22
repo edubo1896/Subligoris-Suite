@@ -10,9 +10,9 @@
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.6.4</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.7.0</span></div>
     <div class="eyebrow">Administración comercial</div>
-    <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones y ventas en una misma plataforma.</p>
+    <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones, ventas y lealtad en una misma plataforma.</p>
   </div>
 </header>
 <main>
@@ -23,6 +23,7 @@
   <button data-tab="catalogos" type="button">≡ Catálogos</button>
   <button data-tab="cotizador" type="button">◈ Cotizador 3D</button>
   <button data-tab="ventas" type="button">▤ Ventas y pedidos</button>
+  <button data-tab="lealtad" type="button">✧ Lealtad</button>
   <button data-tab="ajustes" type="button">⚙ Ajustes</button>
 </nav>
 
@@ -33,6 +34,7 @@
     <button class="tile" data-go="catalogos" type="button"><span class="tile-icon">≡</span><strong>Catálogos maestros</strong><small>Administra tipos de producto, temporadas y mercancías.</small></button>
     <button class="tile" data-go="cotizador" type="button"><span class="tile-icon">◈</span><strong>Cotizador 3D</strong><small>Estima material, energía, desgaste y precio de venta.</small></button>
     <button class="tile" data-go="ventas" type="button"><span class="tile-icon">▤</span><strong>Ventas y pedidos</strong><small>Historial, clientes, cobros y utilidades registradas.</small></button>
+    <button class="tile" data-go="lealtad" type="button"><span class="tile-icon">✧</span><strong>Programa de Lealtad</strong><small>Ocho sellos, saldo acumulado y canje de regalos.</small></button>
   </div>
   <div class="panel"><div class="panel-head"><h2>Resumen del catálogo</h2><span class="hint">Guardado en este navegador</span></div><div class="stats"><div class="stat"><span class="name">Productos activos</span><strong class="value" id="homeactive">—</strong></div><div class="stat"><span class="name">Productos dados de baja</span><strong class="value" id="homeinactive">—</strong></div><div class="stat"><span class="name">Temporadas activas</span><strong class="value" id="homeseasons">—</strong></div></div></div>
 </section>
@@ -171,6 +173,48 @@
   </div>
 </section>
 
+<section id="lealtad" hidden>
+  <div class="section-head"><div><h2 class="page-title">Programa de Lealtad</h2><p class="subhead">8 sellos por tarjeta · 1 sello por cada $100 MXN acumulados · un regalo al completar la tarjeta.</p></div></div>
+  <div class="panel loyalty-main">
+    <div class="loyalty-topline"><div><span class="eyebrow">TARJETA DE RECOMPENSAS</span><h3 id="loyalty-current-client">Selecciona un cliente</h3></div><span class="loyalty-badge">8 SELLOS = 1 REGALO</span></div>
+    <div class="field loyalty-customer-field"><label for="loyalty-client">Cliente</label><input id="loyalty-client" list="loyalty-known-clients" autocomplete="off" maxlength="150" placeholder="Escribe o selecciona un cliente"><datalist id="loyalty-known-clients"></datalist><p class="hint">Muestra clientes de Ventas y Pedidos y del Programa de Lealtad. También puedes escribir un nombre nuevo.</p></div>
+    <div id="loyalty-stamp-grid" class="loyalty-stamps" aria-label="Progreso de 8 sellos"></div>
+    <div id="loyalty-progress" class="loyalty-progress" role="progressbar" aria-label="Sellos acumulados" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><div id="loyalty-progress-fill"></div></div>
+    <div class="loyalty-numbers"><div><span>Sellos acumulados</span><strong id="loyalty-count">0 / 8</strong></div><div><span>Saldo para futuras compras</span><strong id="loyalty-balance">$0.00</strong></div><div><span id="loyalty-next-label">Para el próximo sello</span><strong id="loyalty-needed">$100.00</strong></div></div>
+    <div id="loyalty-reward-available" class="loyalty-ready" hidden>✦ ¡Tarjeta completa! Este cliente ya puede canjear un regalo.</div>
+    <p id="loyalty-overflow-note" class="hint" hidden></p>
+  </div>
+  <div class="loyalty-columns">
+    <div class="panel"><div class="panel-head"><div><h3>Registrar compra</h3><p class="hint">El saldo no utilizado se conserva entre compras.</p></div></div>
+      <form id="loyalty-purchase-form">
+        <div class="field"><label for="loyalty-purchase-amount">Importe de la compra (MXN) *</label><input id="loyalty-purchase-amount" type="number" min="0.01" max="100000000" step="0.01" inputmode="decimal" placeholder="Ej. 220" required></div>
+        <div class="field"><label for="loyalty-purchase-reference">Referencia de la venta (opcional)</label><input id="loyalty-purchase-reference" maxlength="100" placeholder="Ej. Pedido 0005"><p class="hint">Se evita registrar dos veces la misma referencia para un cliente.</p></div>
+        <div class="field"><label for="loyalty-purchase-notes">Comentarios (opcional)</label><textarea id="loyalty-purchase-notes" rows="2" maxlength="400" placeholder="Observaciones del pedido"></textarea></div>
+        <div class="loyalty-preview" id="loyalty-purchase-preview" aria-live="polite">Ingresa un importe para calcular los sellos de esta compra.</div>
+        <button class="btn primary loyalty-full-button" type="submit">+ Registrar compra y acumular sellos</button>
+      </form>
+    </div>
+    <div class="panel"><div class="panel-head"><div><h3>Canjear recompensa</h3><p class="hint">Disponible cuando el cliente junta 8 de 8 sellos.</p></div></div>
+      <div class="loyalty-gift-art" aria-hidden="true">✧</div>
+      <p class="hint" id="loyalty-redeem-message">Consulta un cliente para ver si puede canjear.</p>
+      <form id="loyalty-redeem-form"><div class="field"><label for="loyalty-gift-choice">Producto de regalo</label><select id="loyalty-gift-choice"><option value="">Selecciona un regalo</option></select></div><button id="loyalty-redeem-button" class="btn primary loyalty-full-button" type="submit" disabled>Confirmar canje de 8 sellos</button></form>
+      <div class="note">Al canjear, los sellos vuelven a 0 de 8. El dinero pendiente de acumular se conserva para futuras compras. No se genera una venta automáticamente.</div>
+    </div>
+  </div>
+  <div class="panel"><div class="panel-head"><div><h3>Catálogo de regalos</h3><p class="hint">Configura los productos que pueden elegirse al completar los ocho sellos.</p></div></div>
+    <form id="loyalty-reward-form" class="loyalty-reward-form"><h4 id="loyalty-reward-heading">Agregar regalo</h4><div class="formgrid">
+      <div class="field"><label for="loyalty-reward-name">Nombre del regalo *</label><input id="loyalty-reward-name" required minlength="2" maxlength="120" placeholder="Ej. Llavero de figura 3D"></div>
+      <div class="field"><label for="loyalty-reward-category">Categoría (opcional)</label><input id="loyalty-reward-category" maxlength="80" placeholder="Ej. Impresión 3D"></div>
+      <div class="field wide"><label for="loyalty-reward-notes">Descripción (opcional)</label><textarea id="loyalty-reward-notes" maxlength="400" rows="2" placeholder="Condiciones o características del regalo"></textarea></div>
+    </div><div class="actions"><button id="loyalty-reward-save" class="btn primary" type="submit">Guardar regalo</button><button id="loyalty-reward-cancel" class="btn" type="button" hidden>Cancelar edición</button></div></form>
+    <div id="loyalty-rewards-list" class="loyalty-rewards-list"></div>
+  </div>
+  <div class="panel"><div class="panel-head"><div><h3>Historial del cliente</h3><p class="hint" id="loyalty-history-count">Selecciona un cliente.</p></div><span class="hint">Compras registradas y regalos canjeados.</span></div>
+    <div class="scroll"><table class="table loyalty-history-table"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Detalle</th><th class="num">Sellos</th><th class="num">Avance</th><th class="num">Saldo</th></tr></thead><tbody id="loyalty-history-rows"></tbody></table></div>
+  </div>
+  <p class="hint loyalty-disclaimer">El programa se registra manualmente: las compras de Ventas y Pedidos no generan sellos por sí solas. Solo registra compras elegibles y evita duplicar referencias. Los datos se guardan en este navegador.</p>
+</section>
+
 <section id="nuevaventa" hidden>
   <div class="section-head"><div><h2 class="page-title">Registrar venta</h2><p class="subhead">Una venta puede incluir varios productos. Los precios y costos se guardan como fotografía de la operación.</p></div><button class="btn" data-go="ventas" type="button">Volver al historial</button></div>
   <form id="sales-form">
@@ -225,7 +269,7 @@
     <div class="actions"><button class="btn primary" id="saveconfig" type="button">Guardar configuración</button><button class="btn secondary" id="exportjson" type="button">Exportar respaldo</button><label class="btn secondary" for="importjson" style="cursor:pointer">Importar respaldo</label><input id="importjson" type="file" accept="application/json" hidden></div>
     <p class="foot">Los cambios se guardan al presionar «Guardar configuración». Solo los insumos seleccionados se incluyen en la cotización; si seleccionas uno sin precio configurado, el precio final quedará pendiente.</p>
   </div>
-  <div class="note">Datos guardados únicamente en este navegador. No compartas el archivo de respaldo porque puede contener tus precios internos.</div>
+  <div class="note">Datos guardados únicamente en este navegador. El respaldo contiene también clientes, ventas y el programa de lealtad: no lo compartas públicamente.</div>
 </section>
 
 <div class="modal-overlay" id="deactivationoverlay" hidden>
@@ -237,7 +281,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.6.4 · Datos locales · Sin sincronización automática con Google Sheets</footer>
+<footer class="foot">SubliGoris Suite · v0.7.0 · Datos locales · Sin sincronización automática con Google Sheets</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
