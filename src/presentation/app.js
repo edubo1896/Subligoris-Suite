@@ -230,7 +230,43 @@ function renderExtras(){
   $('extraswarning').textContent='Solo se incluirán en el costo los Extras y los insumos de Entrega que marques. Los campos no seleccionados permanecen en 0.';
 }
 function breakdownRow(label,number,strong=false){return `<tr ${strong?'class="breakdown-total"':''}><td>${html(label)}</td><td class="num">${money(number)}</td></tr>`}
-let latestQuote=null,latestQuoteIsValid=false;
+// Presentación: se recalcula solo la proyección comercial al cambiar la opción.
+// El desglose de producción mantiene sus costos; la venta y utilidad varían.
+function renderQuoteSelection(result,costsValid){
+  const tier=document.querySelector('input[name="quote-tier"]:checked')?.value||'recommended';
+  const selected=result.offers[tier];
+  const chosen=costsValid&&selected?.price>0?selectQuoteOffer(result,tier):null;
+  latestQuoteIsValid=!!chosen;
+  const tierLabel={economic:'Económico',recommended:'Recomendado',premium:'Premium'}[tier];
+  $('quote-result-label').textContent=`Venta estimada del lote · Costo ${tierLabel}`;
+  $('result-lot-sale').textContent=chosen?money(chosen.lotTotal):'—';
+  $('result-lot-profit').textContent=chosen?money(chosen.lotProfit):'—';
+  $('result-margin').textContent=chosen?`${chosen.margin.toFixed(1)}%`:'—';
+  $('selected-quote-price').textContent=chosen?money(chosen.price):'—';
+  $('selected-quote-total').textContent=chosen?money(chosen.lotTotal):'—';
+  $('selected-quote-profit').textContent=chosen?money(chosen.lotProfit):'—';
+  document.querySelectorAll('[data-quote-offer]').forEach(el=>el.classList.toggle('selected',el.dataset.quoteOffer===tier));
+  $('quote-save-help').textContent=!costsValid?'Completa los costos pendientes para poder guardar esta cotización.':!chosen?'El costo calculado es cero: revisa los datos y los costos antes de guardar.':'El precio y la utilidad se guardarán según la opción seleccionada. Los costos calculados quedan registrados como referencia.';
+  const b=result.breakdown;
+  const rows=[
+    ['Filamento (incluye gramaje adicional)',b.materialCost],
+    ['Electricidad',b.electricityCost],['Desgaste de impresora',b.wearCost],
+    ['Preparación de placas',b.preparationCost],['Mano de obra activa',b.laborCost],
+    ['Reserva para fallos (solo producción)',b.reserveCost]
+  ];
+  const priceText=chosen?money(chosen.price):'—';
+  const revenueText=chosen?money(chosen.lotTotal):'—';
+  const profitText=chosen?money(chosen.lotProfit):'—';
+  const marginText=chosen?`${chosen.margin.toFixed(1)}%`:'—';
+  $('quotebreakdown').innerHTML=rows.map(([label,amount])=>breakdownRow(label,amount)).join('')+
+    result.pricedExtras.filter(x=>x.units>0).map(x=>breakdownRow(`${x.delivery?'Entrega':'Extra'}: ${x.name} · ${x.units} × ${x.unitCost===null?'pendiente':money(x.unitCost)}`,x.total)).join('')+
+    breakdownRow('Total de costos del lote',costsValid?result.cost:null,true)+
+    `<tr class="quote-sales-row"><td>Precio por pieza · ${html(tierLabel)}</td><td class="num" id="quote-breakdown-price">${priceText}</td></tr>`+
+    `<tr class="quote-sales-row quote-sales-highlight"><td>Venta total del lote · ${html(tierLabel)}</td><td class="num" id="quote-breakdown-sale">${revenueText}</td></tr>`+
+    `<tr class="quote-profit-row"><td>Utilidad estimada del lote</td><td class="num" id="quote-breakdown-profit">${profitText}</td></tr>`+
+    `<tr class="quote-profit-row"><td>Margen seleccionado</td><td class="num" id="quote-breakdown-margin">${marginText}</td></tr>`;
+}
+let latestQuote=null,latestQuoteIsValid=false,latestQuoteCostsValid=false;
 function calc(){
   const keys=['grams','factor','hoursPerPlate','plates','piecesPerPlate'];
   const inputs=Object.fromEntries(keys.map(id=>[id,val(id)]));
@@ -240,7 +276,7 @@ function calc(){
   const missingOptional=result.pricedExtras.filter(x=>x.selected&&!x.delivery&&x.unitCost===null).map(x=>x.name);
   const missing=[...missingDelivery,...missingOptional];
   const valid=missing.length===0;
-  latestQuoteIsValid=valid;
+  latestQuoteCostsValid=valid;
   $('productionsummary').textContent=`${result.plates} placa(s) × ${val('hoursPerPlate')} h = ${result.totalHours.toFixed(2)} h totales  ·  ${result.plates} placa(s) × ${result.piecesPerPlate} pieza(s) = ${result.pieces} piezas`;
   $('totaltime').textContent=`${result.totalHours.toFixed(2)} h`;
   $('totalpieces').textContent=String(result.pieces);
@@ -254,24 +290,7 @@ function calc(){
     $(`profit-${key}`).textContent=valid?`Utilidad por pieza: ${money(item.profit)}`:'—';
     $(`margin-${key}`).textContent=valid?`Margen de utilidad: ${item.margin.toFixed(1)}%`:'Margen pendiente';
   }
-  const selectedTier=document.querySelector('input[name="quote-tier"]:checked')?.value||'recommended';
-  const chosen=result.offers[selectedTier].price>0?selectQuoteOffer(result,selectedTier):null;
-  if(!chosen)latestQuoteIsValid=false;
-  $('selected-quote-price').textContent=valid&&chosen?money(chosen.price):'—';
-  $('selected-quote-total').textContent=valid&&chosen?money(chosen.lotTotal):'—';
-  $('selected-quote-profit').textContent=valid&&chosen?money(chosen.lotProfit):'—';
-  document.querySelectorAll('[data-quote-offer]').forEach(el=>el.classList.toggle('selected',el.dataset.quoteOffer===selectedTier));
-  $('quote-save-help').textContent=!valid?'Completa los costos pendientes para poder guardar esta cotización.':!chosen?'El costo calculado es cero: revisa los datos y los costos antes de guardar.':'El precio y la utilidad se guardarán según la opción seleccionada. Los costos calculados quedan registrados como referencia.';
-  const b=result.breakdown;
-  const rows=[
-    ['Filamento (incluye gramaje adicional)',b.materialCost],
-    ['Electricidad',b.electricityCost],['Desgaste de impresora',b.wearCost],
-    ['Preparación de placas',b.preparationCost],['Mano de obra activa',b.laborCost],
-    ['Reserva para fallos (solo producción)',b.reserveCost]
-  ];
-  $('quotebreakdown').innerHTML=rows.map(([label,amount])=>breakdownRow(label,amount)).join('')+
-    result.pricedExtras.filter(x=>x.units>0).map(x=>breakdownRow(`${x.delivery?'Entrega':'Extra'}: ${x.name} · ${x.units} × ${x.unitCost===null?'pendiente':money(x.unitCost)}`,x.total)).join('')+
-    breakdownRow('Total de costos del lote',valid?result.cost:null,true);
+  renderQuoteSelection(result,valid);
   result.pricedExtras.forEach(x=>{const node=$(`extra-total-${x.id}`);if(node)node.textContent=x.units>0?`${x.units} unidad(es) · ${x.total===null?'Pendiente':money(x.total)}`:'No seleccionado · 0 unidades'});
   $('details').textContent=`Material estimado (incluye soportes y purga capturados en el gramaje): ${result.grams.toFixed(1)} g · ${result.plates} placa(s) · ${result.pieces} pieza(s) · ${val('colors')} color(es). La reserva se aplica a producción; los extras se agregan después.`;
 }
@@ -294,6 +313,11 @@ $('save-quote-product').addEventListener('click',()=>{
 // Delegación: los Extras se generan dinámicamente y deben responder a cambios
 // del checkbox tanto en Chrome de escritorio como en navegadores móviles.
 $('cotizador').addEventListener('change',event=>{
+  if(event.target.matches('input[name="quote-tier"]')){
+    // El precio seleccionado actualiza ambos bloques sin recalcular producción.
+    if(latestQuote)renderQuoteSelection(latestQuote,latestQuoteCostsValid);
+    return;
+  }
   if(event.target.matches('[data-extra-select]')){
     const quantity=$(`extra-qty-${event.target.dataset.extraSelect}`);
     if(quantity){quantity.disabled=!event.target.checked;quantity.value=event.target.checked?'1':'0';}
