@@ -9,6 +9,8 @@ export function registerLoyaltyPurchase(state,values,at=new Date().toISOString()
   const name=loyaltyValidateClient(values?.clientName);
   const amountCents=loyaltyMoneyToCents(values?.amount);
   const reference=String(values?.reference??'').trim(),notes=String(values?.notes??'').trim();
+  const saleId=values?.saleId==null?null:String(values.saleId).trim();
+  if(saleId&&saleId.length>120)throw new Error('El identificador de venta no es válido.');
   if(reference.length>100)throw new Error('La referencia debe tener máximo 100 caracteres.');
   if(notes.length>400)throw new Error('Las observaciones deben tener máximo 400 caracteres.');
   let customer=findLoyaltyCustomer(state,name);
@@ -18,7 +20,7 @@ export function registerLoyaltyPurchase(state,values,at=new Date().toISOString()
   if(fresh)customer={id:uid('leal_cliente_'),name,stamps:0,balanceCents:0};
   const change=loyaltyPurchasePreview(customer,amountCents);
   const movement={id:uid('leal_mov_'),type:'purchase',clientId:customer.id,clientName:customer.name,at,
-    amountCents,previousStamps:change.previousStamps,previousBalanceCents:change.previousBalance,
+    amountCents,saleId,previousStamps:change.previousStamps,previousBalanceCents:change.previousBalance,
     awarded:change.awarded,stampsAfter:change.stamps,balanceCents:change.balanceCents,reference,notes};
   if(fresh)state.customers.push(customer);
   customer.stamps=change.stamps;customer.balanceCents=change.balanceCents;
