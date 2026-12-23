@@ -1,8 +1,8 @@
-# SubliGoris Suite v0.7.0 — Programa de Lealtad
+# SubliGoris Suite v0.7.1 — Programa de Lealtad
 
 ## Novedades de esta versión
 
-Nueva pantalla **Programa de Lealtad** en el menú y en Inicio; conserva la identidad visual de Catálogo de Precios 3D, funciona en móvil y escritorio. La versión v0.6.4 (catálogo, cotizador, Ventas y Pedidos, Ajustes) continúa disponible sin cambios de lógica.
+**Actualización de integración v0.7.1:** el Programa de Lealtad ahora consulta las ventas registradas y acumula automáticamente los sellos cuando se guarda una venta nueva elegible. La administración de regalos se trasladó al Catálogo 3D. Se conserva la identidad visual y el diseño móvil.
 
 ### Reglas del programa
 
@@ -12,15 +12,14 @@ Nueva pantalla **Programa de Lealtad** en el menú y en Inicio; conserva la iden
 - Una compra de $350 entrega **3 sellos** y deja **$50** a favor de la siguiente compra.
 - Al completar los 8 sellos se habilita el canje. Se confirma el regalo; se guardan cliente, nombre del regalo y fecha en el historial; los sellos regresan a **0/8** y se **conserva el saldo pendiente**.
 - Si una compra supera los $100 necesarios para completar el octavo sello, se acumula el dinero sobrante como saldo reservado y no se pierden esos importes. Después del canje, una siguiente compra aplica ese saldo y genera los sellos correspondientes al nuevo ciclo. Por ejemplo: 7 sellos + $50 + $350 => 8 sellos + $300 reservados. Al canjear queda 0/8 + $300 reservados; con la siguiente compra de $100 se otorgan 4 sellos.
-- Para esta primera versión las compras se registran **manualmente** en el programa. La vinculación automática con Ventas y Pedidos se reserva para una versión posterior, para evitar acreditaciones duplicadas sin reglas de pago y cortesía definidas.
+- Las **ventas nuevas** registradas dentro de la Suite suman sellos automáticamente sobre el total final del pedido, aunque el anticipo sea cero. Las cortesías y las ventas con importe cero no suman. Los registros antiguos e importaciones históricas no se re-acreditan.
 
 ### Funcionalidades
 
-- Seleccionar clientes existentes en Ventas y Pedidos mediante sugerencias nativas y agregar clientes nuevos; se unifican nombres iguales sin distinción de mayúsculas o acentos.
+- Consultar clientes existentes en Ventas y Pedidos mediante sugerencias; se unifican nombres iguales sin distinción de mayúsculas o acentos. Los nuevos clientes se generan al registrar su primera venta elegible.
 - Panel con 8 sellos visuales, barra de progreso, saldo pendiente y monto para el próximo sello.
-- Formulario de compra con importe, referencia opcional y comentarios; muestra vista previa del resultado antes de guardar.
-- La misma **referencia de compra no puede registrarse dos veces** para un mismo cliente. Las referencias son opcionales, así que se recomienda capturarlas siempre.
-- Administración del catálogo de regalos: agregar, editar, activar o desactivar; los regalos inicialmente están **vacíos**, para que el negocio defina cuáles son elegibles. El historial mantiene la fotografía del nombre del regalo, aunque luego sea modificado.
+- El formulario manual de compra se eliminó de Lealtad. Cada venta nueva guarda el ID único del pedido como referencia de acreditación; los reintentos al cargar la aplicación no duplican sellos.
+- Administración del catálogo de regalos **dentro de la pantalla Catálogo 3D**: agregar, editar, activar o desactivar; los regalos inicialmente están **vacíos**. El historial mantiene la fotografía del nombre del regalo, aunque luego sea modificado.
 - Canje con confirmación, requisito estricto de 8 sellos y regalo activo; historial cronológico de compras y canjes, sin edición retroactiva.
 - **Ajustes → Exportar respaldo** incluye `loyalty`. **Ajustes → Importar respaldo** lo recupera. Un respaldo antiguo que no trae `loyalty` conserva los datos de lealtad existentes y no los elimina.
 
@@ -37,12 +36,12 @@ Nueva pantalla **Programa de Lealtad** en el menú y en Inicio; conserva la iden
 | Capa | Implementación |
 | --- | --- |
 | **Domain** | `src/domain/loyalty.js`: validación de importes, progreso de sellos, remanentes, integridad del respaldo. |
-| **Application** | `src/application/loyalty-service.js`: registro de compras, alta/edición/activación de regalos, canjes. |
+| **Application** | `src/application/loyalty-service.js`: alta/edición/activación de regalos y canjes; `src/application/loyalty-sales-service.js`: acreditación automática e idempotente desde Ventas. |
 | **Infrastructure** | `src/infrastructure/loyalty-storage.js`: `localStorage` y lectura/escritura de estado. |
 | **Presentation** | `src/presentation/loyalty-ui.js`: interfaz, eventos y renderizado. |
 | **Integración** | `src/presentation/app.js`, `index.html`, `assets/styles.css`, `scripts/build-standalone.mjs`. |
 
-### Nuevos archivos frente a v0.6.4
+### Archivos iniciales del módulo de lealtad (v0.7.0)
 
 - `src/domain/loyalty.js`
 - `src/application/loyalty-service.js`
@@ -51,7 +50,7 @@ Nueva pantalla **Programa de Lealtad** en el menú y en Inicio; conserva la iden
 - `tests/loyalty.test.mjs`
 - `tests/loyalty_ui_test.py`
 
-### Archivos modificados frente a v0.6.4
+### Archivos inicialmente modificados en v0.7.0
 
 - `index.html`
 - `assets/styles.css`
@@ -60,14 +59,14 @@ Nueva pantalla **Programa de Lealtad** en el menú y en Inicio; conserva la iden
 - `package.json`
 - `README.md`
 
-**No se eliminaron ni cambiaron los módulos existentes de negocio.**
+**En v0.7.1 se incorporó la integración entre Ventas y Lealtad sin alterar las reglas del Cotizador 3D.**
 
 ### Pruebas y despliegue
 
 ```bash
-npm test          # 50 pruebas unitarias (42 existentes + 8 nuevas)
+npm test          # 54 pruebas unitarias
 npm run build     # Produce un HTML público único en el directorio padre
-python tests/loyalty_ui_test.py  # Requiere Playwright y Chromium locales
+python tests/loyalty_sales_ui_test.py  # Prueba de interfaz actual: lealtad y ventas
 ```
 
 En GitHub Pages descomprime el ZIP en la raíz del repositorio y publica la carpeta raíz; `index.html` carga `src/main.js` con `type="module"`. Para pruebas locales con Chrome se recomienda el HTML único público o privado. No se necesita backend.
@@ -238,4 +237,14 @@ El proyecto publicable no contiene nombres de clientes, ventas históricas ni pr
 ### Verificación de esta actualización
 
 Se ejecutaron 35 pruebas de Node.js y pruebas de interfaz en Chromium con almacenamiento simulado para filtros combinados, recálculo de indicadores y captura de ventas con múltiples partidas. No se alteró el esquema de `localStorage`.
+
+
+## v0.7.1 · Lealtad automática desde Ventas y Pedidos
+
+- Las ventas creadas desde esta versión, con importe mayor a cero y sin cortesía, generan sellos automáticamente a partir del **total de la venta** (independientemente del anticipo recibido). Los descuentos ya forman parte del total.
+- Cada venta registra su ID en el movimiento de lealtad para prevenir duplicidades. Al reiniciar la suite se concilian únicamente las ventas marcadas para acumulación automática que aún no tengan movimiento.
+- No se acumulan ventas históricas importadas, ni ventas anteriores a esta funcionalidad: evitar doble registro con compras manuales antiguas.
+- Se retiró el formulario manual de compras del Programa de Lealtad. El catálogo de regalos ahora está dentro del Catálogo 3D; el canje se muestra a todo el ancho.
+- Registrar Venta incorpora **Número de contacto (opcional)**; solo se almacena en el registro y se muestra en detalle y CSV. No existe envío de WhatsApp ni SMS. El estatus inicial se fuerza a **Registrado** y se modifica posteriormente en Detalle de Venta. Los controles Cortesía y Pago recibido están en el Resumen financiero.
+- Los datos continúan guardados en `localStorage`. Exporta un respaldo privado antes de reemplazar la versión. Nunca subas los datos de clientes a GitHub.
 [Uploading README.md…]()
