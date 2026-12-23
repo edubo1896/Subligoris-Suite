@@ -55,6 +55,14 @@
     <div class="bulkbar"><label class="inline"><input type="checkbox" id="selectall"> Seleccionar visibles</label><span id="selectedcount" class="hint">0 seleccionados</span><label class="sr-only" for="bulkseason">Temporada para selección</label><select id="bulkseason"></select><button class="btn small" type="button" id="bulkapply">Asignar temporada</button></div>
     <div class="scroll"><table class="table" id="producttable"><thead><tr><th><span class="sr-only">Seleccionar</span></th><th>Nombre del producto</th><th>Tipo</th><th>Temporadas</th><th class="num">Precio</th><th class="num">Ganancia</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody id="products"></tbody></table></div>
   </div>
+  <div class="panel"><div class="panel-head"><div><h3>Catálogo de regalos</h3><p class="hint">Configura los productos que pueden elegirse al completar los ocho sellos.</p></div></div>
+    <form id="loyalty-reward-form" class="loyalty-reward-form"><h4 id="loyalty-reward-heading">Agregar regalo</h4><div class="formgrid">
+      <div class="field"><label for="loyalty-reward-name">Nombre del regalo *</label><input id="loyalty-reward-name" required minlength="2" maxlength="120" placeholder="Ej. Llavero de figura 3D"></div>
+      <div class="field"><label for="loyalty-reward-category">Categoría (opcional)</label><input id="loyalty-reward-category" maxlength="80" placeholder="Ej. Impresión 3D"></div>
+      <div class="field wide"><label for="loyalty-reward-notes">Descripción (opcional)</label><textarea id="loyalty-reward-notes" maxlength="400" rows="2" placeholder="Condiciones o características del regalo"></textarea></div>
+    </div><div class="actions"><button id="loyalty-reward-save" class="btn primary" type="submit">Guardar regalo</button><button id="loyalty-reward-cancel" class="btn" type="button" hidden>Cancelar edición</button></div></form>
+    <div id="loyalty-rewards-list" class="loyalty-rewards-list"></div>
+  </div>
 </section>
 
 <section id="nuevo" hidden>
@@ -174,26 +182,17 @@
 </section>
 
 <section id="lealtad" hidden>
-  <div class="section-head"><div><h2 class="page-title">Programa de Lealtad</h2><p class="subhead">8 sellos por tarjeta · 1 sello por cada $100 MXN acumulados · un regalo al completar la tarjeta.</p></div></div>
+  <div class="section-head"><div><h2 class="page-title">Programa de Lealtad</h2><p class="subhead">Consulta las compras de Ventas y Pedidos, acumula 1 sello por cada $100 MXN y canjea al llegar a 8.</p></div></div>
   <div class="panel loyalty-main">
     <div class="loyalty-topline"><div><span class="eyebrow">TARJETA DE RECOMPENSAS</span><h3 id="loyalty-current-client">Selecciona un cliente</h3></div><span class="loyalty-badge">8 SELLOS = 1 REGALO</span></div>
-    <div class="field loyalty-customer-field"><label for="loyalty-client">Cliente</label><input id="loyalty-client" list="loyalty-known-clients" autocomplete="off" maxlength="150" placeholder="Escribe o selecciona un cliente"><datalist id="loyalty-known-clients"></datalist><p class="hint">Muestra clientes de Ventas y Pedidos y del Programa de Lealtad. También puedes escribir un nombre nuevo.</p></div>
+    <div class="field loyalty-customer-field"><label for="loyalty-client">Cliente</label><input id="loyalty-client" list="loyalty-known-clients" autocomplete="off" maxlength="150" placeholder="Escribe o selecciona un cliente"><datalist id="loyalty-known-clients"></datalist><p class="hint">Selecciona un cliente de Ventas y Pedidos para consultar su tarjeta. Los sellos se registran desde una nueva venta.</p></div>
     <div id="loyalty-stamp-grid" class="loyalty-stamps" aria-label="Progreso de 8 sellos"></div>
     <div id="loyalty-progress" class="loyalty-progress" role="progressbar" aria-label="Sellos acumulados" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><div id="loyalty-progress-fill"></div></div>
     <div class="loyalty-numbers"><div><span>Sellos acumulados</span><strong id="loyalty-count">0 / 8</strong></div><div><span>Saldo para futuras compras</span><strong id="loyalty-balance">$0.00</strong></div><div><span id="loyalty-next-label">Para el próximo sello</span><strong id="loyalty-needed">$100.00</strong></div></div>
     <div id="loyalty-reward-available" class="loyalty-ready" hidden>✦ ¡Tarjeta completa! Este cliente ya puede canjear un regalo.</div>
     <p id="loyalty-overflow-note" class="hint" hidden></p>
   </div>
-  <div class="loyalty-columns">
-    <div class="panel"><div class="panel-head"><div><h3>Registrar compra</h3><p class="hint">El saldo no utilizado se conserva entre compras.</p></div></div>
-      <form id="loyalty-purchase-form">
-        <div class="field"><label for="loyalty-purchase-amount">Importe de la compra (MXN) *</label><input id="loyalty-purchase-amount" type="number" min="0.01" max="100000000" step="0.01" inputmode="decimal" placeholder="Ej. 220" required></div>
-        <div class="field"><label for="loyalty-purchase-reference">Referencia de la venta (opcional)</label><input id="loyalty-purchase-reference" maxlength="100" placeholder="Ej. Pedido 0005"><p class="hint">Se evita registrar dos veces la misma referencia para un cliente.</p></div>
-        <div class="field"><label for="loyalty-purchase-notes">Comentarios (opcional)</label><textarea id="loyalty-purchase-notes" rows="2" maxlength="400" placeholder="Observaciones del pedido"></textarea></div>
-        <div class="loyalty-preview" id="loyalty-purchase-preview" aria-live="polite">Ingresa un importe para calcular los sellos de esta compra.</div>
-        <button class="btn primary loyalty-full-button" type="submit">+ Registrar compra y acumular sellos</button>
-      </form>
-    </div>
+  <div class="loyalty-redemption-wide">
     <div class="panel"><div class="panel-head"><div><h3>Canjear recompensa</h3><p class="hint">Disponible cuando el cliente junta 8 de 8 sellos.</p></div></div>
       <div class="loyalty-gift-art" aria-hidden="true">✧</div>
       <p class="hint" id="loyalty-redeem-message">Consulta un cliente para ver si puede canjear.</p>
@@ -201,18 +200,10 @@
       <div class="note">Al canjear, los sellos vuelven a 0 de 8. El dinero pendiente de acumular se conserva para futuras compras. No se genera una venta automáticamente.</div>
     </div>
   </div>
-  <div class="panel"><div class="panel-head"><div><h3>Catálogo de regalos</h3><p class="hint">Configura los productos que pueden elegirse al completar los ocho sellos.</p></div></div>
-    <form id="loyalty-reward-form" class="loyalty-reward-form"><h4 id="loyalty-reward-heading">Agregar regalo</h4><div class="formgrid">
-      <div class="field"><label for="loyalty-reward-name">Nombre del regalo *</label><input id="loyalty-reward-name" required minlength="2" maxlength="120" placeholder="Ej. Llavero de figura 3D"></div>
-      <div class="field"><label for="loyalty-reward-category">Categoría (opcional)</label><input id="loyalty-reward-category" maxlength="80" placeholder="Ej. Impresión 3D"></div>
-      <div class="field wide"><label for="loyalty-reward-notes">Descripción (opcional)</label><textarea id="loyalty-reward-notes" maxlength="400" rows="2" placeholder="Condiciones o características del regalo"></textarea></div>
-    </div><div class="actions"><button id="loyalty-reward-save" class="btn primary" type="submit">Guardar regalo</button><button id="loyalty-reward-cancel" class="btn" type="button" hidden>Cancelar edición</button></div></form>
-    <div id="loyalty-rewards-list" class="loyalty-rewards-list"></div>
-  </div>
-  <div class="panel"><div class="panel-head"><div><h3>Historial del cliente</h3><p class="hint" id="loyalty-history-count">Selecciona un cliente.</p></div><span class="hint">Compras registradas y regalos canjeados.</span></div>
+  <div class="panel"><div class="panel-head"><div><h3>Historial del cliente</h3><p class="hint" id="loyalty-history-count">Selecciona un cliente.</p></div><span class="hint">Ventas registradas y regalos canjeados.</span></div>
     <div class="scroll"><table class="table loyalty-history-table"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Detalle</th><th class="num">Sellos</th><th class="num">Avance</th><th class="num">Saldo</th></tr></thead><tbody id="loyalty-history-rows"></tbody></table></div>
   </div>
-  <p class="hint loyalty-disclaimer">El programa se registra manualmente: las compras de Ventas y Pedidos no generan sellos por sí solas. Solo registra compras elegibles y evita duplicar referencias. Los datos se guardan en este navegador.</p>
+  <p class="hint loyalty-disclaimer">Los sellos se generan automáticamente al registrar una venta nueva con importe positivo en Ventas y Pedidos. Las cortesías no acumulan y el historial de Excel no se acredita retroactivamente. Se utiliza el total de la venta, independientemente del anticipo recibido. Los datos se guardan en este navegador.</p>
 </section>
 
 <section id="nuevaventa" hidden>
@@ -220,14 +211,16 @@
   <form id="sales-form">
     <div class="panel"><div class="panel-head"><h3>Información del pedido</h3></div><div class="formgrid">
       <div class="field"><label for="sale-client">Cliente *</label><div class="client-autocomplete"><input id="sale-client" maxlength="150" minlength="2" required placeholder="Nombre del comprador" autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="sale-client-suggestions"><div id="sale-client-suggestions" class="client-suggestions" role="listbox" hidden></div></div><span class="hint">Escribe para ver coincidencias o registra un cliente nuevo.</span></div>
+      <div class="field"><label for="sale-phone">Número de contacto (opcional)</label><input id="sale-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" placeholder="Ej. 55 1234 5678"><span class="hint">Se guardará únicamente como dato de contacto. No se enviarán mensajes automáticos.</span></div>
       <div class="field"><label for="sale-date">Fecha de venta *</label><input id="sale-date" type="date" required></div>
-      <div class="field"><label for="sale-stage">Estatus de Venta</label><select id="sale-stage"><option value="registrado">Registrado</option><option value="elaboracion">En elaboración</option><option value="listo">Listo para entregar</option><option value="entregado">Entregado</option></select></div>
-      <div class="field wide"><label class="sale-gift-option" for="sale-courtesy"><input type="checkbox" id="sale-courtesy"><span><strong>Cortesía / regalo (no se cobrará al cliente)</strong><small>Actívalo únicamente si el pedido será gratuito. El pago recibido quedará en $0.00.</small></span></label></div>
-      <div class="field wide"><label for="sale-initial-paid">Pago recibido en esta venta (MXN)</label><input id="sale-initial-paid" type="number" min="0" step=".01" value="0" required inputmode="decimal"><span class="hint">Indica el pago recibido al registrar el pedido; si es cortesía, este campo permanece deshabilitado en cero.</span></div>
+      <div class="field"><label for="sale-stage">Estatus de Venta</label><select id="sale-stage" disabled><option value="registrado" selected>Registrado</option></select><span class="hint">Las ventas nuevas siempre inician como Registrado. Puedes actualizarlo después desde Detalle de venta.</span></div>
       <div class="field wide"><label for="sale-notes">Observaciones (opcional)</label><textarea id="sale-notes" rows="2" maxlength="1500" placeholder="Personalización, forma de entrega, instrucciones..."></textarea></div>
     </div></div>
     <div class="panel"><div class="panel-head"><div><h3>Productos de la venta</h3><p class="hint">Selecciona productos del Catálogo 3D. Nombre, mercancía y precio se llenan automáticamente y no se pueden editar aquí.</p></div><button class="btn" id="sale-add-line" type="button">+ Agregar producto</button></div><div id="sale-lines" class="sale-lines"></div></div>
     <div class="panel"><div class="panel-head"><h3>Resumen financiero del pedido</h3><span class="pill">MXN</span></div><div class="sales-kpis sales-preview"><div class="stat"><span class="name">Total de la venta</span><strong class="value" id="sale-preview-total">$0.00</strong></div></div>
+      <div class="sale-finance-controls">      <div class="field wide"><label class="sale-gift-option" for="sale-courtesy"><input type="checkbox" id="sale-courtesy"><span><strong>Cortesía / regalo (no se cobrará al cliente)</strong><small>Actívalo únicamente si el pedido será gratuito. El pago recibido quedará en $0.00.</small></span></label></div>
+      <div class="field wide"><label for="sale-initial-paid">Pago recibido en esta venta (MXN)</label><input id="sale-initial-paid" type="number" min="0" step=".01" value="0" required inputmode="decimal"><span class="hint">Indica el pago recibido al registrar el pedido; si es cortesía, este campo permanece deshabilitado en cero.</span></div>
+</div>
       <div class="actions"><button class="btn primary" type="submit">Guardar venta</button><button class="btn" data-go="ventas" type="button">Cancelar</button></div>
     </div>
   </form>
