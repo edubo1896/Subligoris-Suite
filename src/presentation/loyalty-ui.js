@@ -1,7 +1,8 @@
 import {normalizeName} from '../domain/text.js';
-import {LOYALTY_STAMPS_PER_CARD,LOYALTY_CENTS_PER_STAMP,loyaltyMoneyToCents,loyaltyPurchasePreview,loyaltyNextStampCents,normalizeLoyalty} from '../domain/loyalty.js';
-import {findLoyaltyCustomer,registerLoyaltyPurchase,saveLoyaltyReward,setLoyaltyRewardActive,redeemLoyaltyReward} from '../application/loyalty-service.js';
+import {LOYALTY_STAMPS_PER_CARD,LOYALTY_CENTS_PER_STAMP,loyaltyNextStampCents,normalizeLoyalty} from '../domain/loyalty.js';
+import {findLoyaltyCustomer,saveLoyaltyReward,setLoyaltyRewardActive,redeemLoyaltyReward} from '../application/loyalty-service.js';
 import {loadLoyalty,persistLoyalty} from '../infrastructure/loyalty-storage.js';
+import {accrueLoyaltyForSale} from '../application/loyalty-sales-service.js';
 
 const l$=id=>document.getElementById(id);
 const lEsc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -35,7 +36,7 @@ function renderClientOptions(){
 }
 function renderStampPanel(){
   const name=l$('loyalty-client').value.trim(),profile=selectedCustomer(),stamps=profile?.stamps??0,balance=profile?.balanceCents??0;
-  l$('loyalty-current-client').textContent=profile?.name||(name?`Nuevo cliente: ${name}`:'Selecciona un cliente');
+  l$('loyalty-current-client').textContent=profile?.name||(name?`Sin sellos registrados: ${name}`:'Selecciona un cliente');
   l$('loyalty-count').textContent=`${stamps} / ${LOYALTY_STAMPS_PER_CARD}`;
   l$('loyalty-balance').textContent=lMoney(balance);
   l$('loyalty-needed').textContent=stamps===8?'Recompensa disponible':lMoney(loyaltyNextStampCents(profile)??LOYALTY_CENTS_PER_STAMP);
@@ -46,15 +47,6 @@ function renderStampPanel(){
   l$('loyalty-reward-available').hidden=stamps!==8;
   l$('loyalty-overflow-note').hidden=balance<LOYALTY_CENTS_PER_STAMP;
   l$('loyalty-overflow-note').textContent=balance>=LOYALTY_CENTS_PER_STAMP?(stamps===8?`Se reservaron ${lMoney(balance)} para compras posteriores porque esta tarjeta ya tiene ocho sellos.`:`Tienes ${lMoney(balance)} reservados del ciclo anterior; se convertirán en sellos al registrar una nueva compra.`):'';
-}
-function renderPurchasePreview(){
-  const profile=selectedCustomer(),raw=l$('loyalty-purchase-amount').value;
-  const label=l$('loyalty-purchase-preview');
-  if(!raw){label.textContent='Ingresa un importe para calcular los sellos de esta compra.';return;}
-  try{
-    const preview=loyaltyPurchasePreview(profile,loyaltyMoneyToCents(raw));
-    label.innerHTML=`<strong>+${preview.awarded} sello${preview.awarded===1?'':'s'}</strong> · Avance: <strong>${preview.stamps}/8</strong> · Saldo pendiente: <strong>${lMoney(preview.balanceCents)}</strong>`;
-  }catch(err){label.textContent=err.message;}
 }
 function renderRewards(){
   const list=l$('loyalty-rewards-list');
@@ -79,27 +71,26 @@ function renderHistory(){
   const customer=selectedCustomer(),rows=customer?loyaltyState.movements.filter(x=>x.clientId===customer.id):[];
   const sorted=[...rows].reverse();
   l$('loyalty-history-count').textContent=customer?`${rows.length} movimiento${rows.length===1?'':'s'}`:'Selecciona un cliente para consultar su historial.';
-  l$('loyalty-history-rows').innerHTML=sorted.map(m=>`<tr><td>${lEsc(lDate(m.at))}</td><td><span class="sale-status ${m.type==='redeem'?'courtesy':'paid'}">${m.type==='redeem'?'Canje':'Compra'}</span></td><td>${m.type==='purchase'?lMoney(m.amountCents):`Regalo: ${lEsc(m.rewardName||'')}`}${m.reference?`<div class="hint">Ref.: ${lEsc(m.reference)}</div>`:''}${m.notes?`<div class="hint">${lEsc(m.notes)}</div>`:''}</td><td class="num">${m.type==='purchase'?`+${m.awarded}`:'−8'}</td><td class="num">${m.stampsAfter}/8</td><td class="num">${lMoney(m.balanceCents)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted" style="text-align:center;padding:24px">No hay movimientos de este cliente.</td></tr>';
+  l$('loyalty-history-rows').innerHTML=sorted.map(m=>`<tr><td>${lEsc(lDate(m.at))}</td><td><span class="sale-status ${m.type==='redeem'?'courtesy':'paid'}">${m.type==='redeem'?'Canje':m.saleId?'Venta':'Compra'}</span></td><td>${m.type==='purchase'?lMoney(m.amountCents):`Regalo: ${lEsc(m.rewardName||'')}`}${m.reference?`<div class="hint">Ref.: ${lEsc(m.reference)}</div>`:''}${m.notes?`<div class="hint">${lEsc(m.notes)}</div>`:''}</td><td class="num">${m.type==='purchase'?`+${m.awarded}`:'−8'}</td><td class="num">${m.stampsAfter}/8</td><td class="num">${lMoney(m.balanceCents)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted" style="text-align:center;padding:24px">No hay movimientos de este cliente.</td></tr>';
 }
-export function refreshLoyaltyUI(){if(!loyaltyCtx)return;renderClientOptions();renderStampPanel();renderPurchasePreview();renderRewards();renderHistory()}
+export function refreshLoyaltyUI(){if(!loyaltyCtx)return;renderClientOptions();renderStampPanel();renderRewards();renderHistory()}
+// Importante: si se guardó la venta pero falló el almacenamiento de lealtad,
+// el siguiente inicio reintenta el movimiento sin duplicar el ID de la venta.
+export function syncLoyaltySales(sales){
+  const eligible=(Array.isArray(sales)?sales:[]).filter(s=>s?.loyaltyAutoAccrue===true);
+  if(!eligible.length)return 0;
+  return persistAction(()=>{
+    let credited=0;
+    for(const sale of eligible){if(accrueLoyaltyForSale(loyaltyState,sale))credited++;}
+    return credited;
+  });
+}
 function clearRewardForm(){editingRewardId=null;l$('loyalty-reward-form').reset();l$('loyalty-reward-heading').textContent='Agregar regalo';l$('loyalty-reward-save').textContent='Guardar regalo';l$('loyalty-reward-cancel').hidden=true}
 export function initLoyaltyUI({getSales,toast}){
   loyaltyCtx={getSales,toast};
-  document.addEventListener('subligoris:tab',e=>{if(e.detail==='lealtad')refreshLoyaltyUI()});
-  l$('loyalty-client').addEventListener('input',()=>{renderStampPanel();renderPurchasePreview();renderRedemption();renderHistory()});
-  l$('loyalty-client').addEventListener('change',()=>{renderStampPanel();renderPurchasePreview();renderRedemption();renderHistory()});
-  l$('loyalty-purchase-amount').addEventListener('input',renderPurchasePreview);
-  l$('loyalty-purchase-form').addEventListener('submit',e=>{
-    e.preventDefault();
-    try{
-      const result=persistAction(()=>registerLoyaltyPurchase(loyaltyState,{
-        clientName:l$('loyalty-client').value,amount:l$('loyalty-purchase-amount').value,
-        reference:l$('loyalty-purchase-reference').value,notes:l$('loyalty-purchase-notes').value
-      }));
-      l$('loyalty-purchase-form').reset();l$('loyalty-client').value=result.customer.name;
-      refreshLoyaltyUI();lToast(`Compra registrada: +${result.movement.awarded} sello(s).`);
-    }catch(err){lToast(err.message)}
-  });
+  document.addEventListener('subligoris:tab',e=>{if(e.detail==='lealtad'||e.detail==='catalogo')refreshLoyaltyUI()});
+  l$('loyalty-client').addEventListener('input',()=>{renderStampPanel();renderRedemption();renderHistory()});
+  l$('loyalty-client').addEventListener('change',()=>{renderStampPanel();renderRedemption();renderHistory()});
   l$('loyalty-reward-form').addEventListener('submit',e=>{
     e.preventDefault();
     try{
