@@ -7,7 +7,7 @@ import os
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
-html_path = root.parent / 'SubliGoris_Suite_v0_6_4_PUBLICA.html'
+html_path = root.parent / 'SubliGoris_Suite_v0_7_1_PUBLICA.html'
 html = html_path.read_text(encoding='utf-8')
 
 
