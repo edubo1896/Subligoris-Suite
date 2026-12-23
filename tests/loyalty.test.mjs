@@ -74,3 +74,59 @@ test('respaldo conserva saldos, sellos, historial y regalo entregado; rechaza da
   assert.throws(()=>normalizeLoyalty({...backup,customers:[{...customer,stamps:9}]}));
   assert.throws(()=>normalizeLoyalty({...backup,movements:[{...backup.movements[0],clientId:'noexiste'}]}));
 });
+
+import {accrueLoyaltyForSale} from '../src/application/loyalty-sales-service.js';
+import {createSale} from '../src/application/sales-service.js';
+import {saleTotal} from '../src/domain/sales.js';
+
+const createEligibleSale=(state,amount,{client='Cliente Lealtad',courtesy=false,phone='55 1234 5678',status='entregado'}={})=>createSale(state,{
+  client,contactPhone:phone,date:'2026-12-22',orderStatus:status,paymentReceived:0,courtesy,
+  notes:'',lines:[{name:'Llavero 3D',quantity:1,unitPrice:amount,extraCharge:0,discount:0,materialCost:0,laborCost:0,otherCost:0}]
+},timestamp);
+
+test('ventas nuevas acreditan de manera automática $80 y luego $220; no duplican al reintentar',()=>{
+  const sales={records:[]},loyalty=emptyLoyalty();
+  const a=createEligibleSale(sales,80),b=createEligibleSale(sales,220);
+  assert.equal(a.orderStatus,'registrado');assert.equal(b.orderStatus,'registrado');
+  assert.equal(a.contactPhone,'55 1234 5678');
+  const first=accrueLoyaltyForSale(loyalty,a,timestamp);
+  assert.equal(first.movement.awarded,0);
+  assert.equal(first.customer.balanceCents,8000);
+  assert.equal(accrueLoyaltyForSale(loyalty,a,timestamp),null);
+  const second=accrueLoyaltyForSale(loyalty,b,timestamp);
+  assert.equal(second.movement.awarded,3);
+  assert.equal(second.customer.balanceCents,0);
+  assert.equal(loyalty.movements.length,2);
+  assert.equal(loyalty.movements[0].saleId,a.id);
+  assert.equal(normalizeLoyalty(JSON.parse(JSON.stringify(loyalty))).movements[0].saleId,a.id);
+});
+
+test('cortesía, venta anterior e histórico importado NO se acreditan retroactivamente',()=>{
+  const sales={records:[]},loyalty=emptyLoyalty();
+  const courtesy=createEligibleSale(sales,500,{courtesy:true});
+  assert.equal(accrueLoyaltyForSale(loyalty,courtesy,timestamp),null);
+  const preExisting={...createEligibleSale(sales,350),loyaltyAutoAccrue:undefined};
+  assert.equal(accrueLoyaltyForSale(loyalty,preExisting,timestamp),null);
+  const historical={...createEligibleSale(sales,1000),source:'google_sheet_pedidos',recordedTotal:1000};
+  assert.equal(accrueLoyaltyForSale(loyalty,historical,timestamp),null);
+  assert.equal(loyalty.movements.length,0);
+});
+
+test('venta con anticipo cero suma total vendido y descuentos reducen sellos',()=>{
+  const sales={records:[]},loyalty=emptyLoyalty();
+  const sale=createEligibleSale(sales,350);
+  sale.lines[0].discount=50;
+  assert.equal(saleTotal(sale),300);
+  const result=accrueLoyaltyForSale(loyalty,sale,timestamp);
+  assert.equal(result.movement.amountCents,30000);
+  assert.equal(result.customer.stamps,3);
+  assert.equal(result.customer.balanceCents,0);
+});
+
+test('teléfono opcional: se valida sin cambiar el histórico ni permitir letras',()=>{
+  const sales={records:[]};
+  assert.throws(()=>createEligibleSale(sales,120,{phone:'llamar a Ana'}),/teléfono/i);
+  const sale=createEligibleSale(sales,120,{phone:'+52 55 1234 5678'});
+  assert.equal(sale.contactPhone,'+52 55 1234 5678');
+  assert.equal(sale.orderStatus,'registrado');
+});
