@@ -14,6 +14,8 @@ function moneyInput(value,label,{nullable=false}={}){
 export function validateSaleInput(values){
   const client=String(values?.client||'').trim();
   if(client.length<2||client.length>150)throw new Error('Captura el nombre del cliente (2 a 150 caracteres).');
+  const contactPhone=String(values?.contactPhone??'').trim();
+  if(contactPhone&&!/^[+\d][\d ()+.\-]{6,24}$/.test(contactPhone))throw new Error('El teléfono debe contener entre 7 y 25 caracteres: dígitos, espacios o el prefijo +.');
   const date=String(values?.date||'');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('Captura una fecha válida.');
   const d=new Date(date+'T12:00:00Z');
@@ -42,7 +44,7 @@ export function validateSaleInput(values){
   if(cents(paymentReceived)>cents(total))throw new Error('El importe recibido no puede ser mayor al total de la venta.');
   const notes=String(values.notes??'').trim();
   if(notes.length>1500)throw new Error('Las observaciones no pueden exceder 1500 caracteres.');
-  return {client,date,orderStatus:values.orderStatus,lines:cleanLines,courtesy,paymentReceived,notes};
+  return {client,contactPhone,date,orderStatus:values.orderStatus,lines:cleanLines,courtesy,paymentReceived,notes};
 }
 export function computeSaleTotal(lines){return sumMoney(lines.map(x=>asMoney(Number(x.quantity)*Number(x.unitPrice)+Number(x.extraCharge||0)-Number(x.discount||0))));}
 export function computeSaleCosts(lines){return sumMoney(lines.map(x=>asMoney(Number(x.materialCost||0)+Number(x.laborCost||0)+Number(x.otherCost||0))));}
