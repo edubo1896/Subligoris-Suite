@@ -13,7 +13,7 @@ import {calculateQuote,selectQuoteOffer} from '../domain/quote.js';
 import {loadCatalog,persistCatalog,loadConfig,persistConfig} from '../infrastructure/local-storage.js';
 import {initSalesUI,getSalesBackup,restoreSalesBackup} from './sales-ui.js';
 import {normalizeLoyalty} from '../domain/loyalty.js';
-import {initLoyaltyUI,getLoyaltyBackup,restoreLoyaltyBackup} from './loyalty-ui.js';
+import {initLoyaltyUI,getLoyaltyBackup,restoreLoyaltyBackup,syncLoyaltySales,refreshLoyaltyUI} from './loyalty-ui.js';
 
 // Presentación: eventos, DOM y feedback al usuario. Las reglas del negocio viven fuera.
 const $ = id=>document.getElementById(id);
@@ -497,10 +497,14 @@ initTooltips(id=>data.products.find(p=>p.id===id)?.notes||'');
 $('saveconfig').onclick=saveConfig;
 function download(filename,content,mime){const url=URL.createObjectURL(new Blob([content],{type:mime}));const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('csv').onclick=()=>{const csvSafe=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};const rows=[['ID','Producto','Tipo','Temporada','Precio','Ganancia','Observaciones','Estado','Motivo de baja','Fecha de baja'],...data.products.map(p=>[p.id,p.name,typeById(p.typeId)?.name||'',seasonById(productSeasonId(p))?.name||'',p.price??'',p.gain??'',p.notes||'',p.active?'Activo':'Baja lógica',p.deletionReason||'',p.deletedAt||''])];download('SubliGoris_Catalogo_3D_v0_6.csv','\ufeff'+rows.map(r=>r.map(csvSafe).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('CSV exportado, incluyendo los productos inactivos.')};
-$('exportjson').onclick=()=>download('SubliGoris_Respaldo_Suite_v0_7_PRIVADO.json',JSON.stringify({...data,config,sales:getSalesBackup(),loyalty:getLoyaltyBackup(),exportedAt:new Date().toISOString()},null,2),'application/json');
+$('exportjson').onclick=()=>download('SubliGoris_Respaldo_Suite_v0_7_1_PRIVADO.json',JSON.stringify({...data,config,sales:getSalesBackup(),loyalty:getLoyaltyBackup(),exportedAt:new Date().toISOString()},null,2),'application/json');
 $('importjson').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{const parsed=JSON.parse(await file.text());if(!parsed||!Array.isArray(parsed.products)||parsed.products.some(p=>!p||typeof p.name!=='string'))throw new Error('El archivo no contiene un catálogo válido.');if(!confirm('¿Reemplazar el catálogo, tipos y temporadas por el respaldo seleccionado? Se conservarán los datos que tenga el respaldo.'))return;if(parsed.sales){if(!Array.isArray(parsed.sales.records)||parsed.sales.records.some(x=>!x||typeof x.id!=='string'||typeof x.client!=='string'||!Array.isArray(x.lines)))throw new Error('El respaldo contiene ventas no válidas.');}if(parsed.loyalty!==undefined)normalizeLoyalty(parsed.loyalty);const incoming=normalizeData(parsed);data=incoming;const newConfig=parsed.config&&typeof parsed.config==='object'?parsed.config:null;if(newConfig){config=normalizeConfiguration(newConfig,data.merchandise);initializeConfigFields();try{persistConfig(config)}catch{}}
-  if(parsed.sales)restoreSalesBackup(parsed.sales);if(parsed.loyalty!==undefined)restoreLoyaltyBackup(parsed.loyalty);selectedIds.clear();editingProduct=null;resetMasterForm('type');resetMasterForm('season');resetMerchForm();save();refreshSelectors();refreshSupplyMerchSelectors();renderProducts();renderMasters();renderHome();renderExtras();calc();toast('Respaldo importado correctamente.')
+  if(parsed.sales)restoreSalesBackup(parsed.sales);if(parsed.loyalty!==undefined)restoreLoyaltyBackup(parsed.loyalty);if(parsed.sales)syncLoyaltySales(getSalesBackup().records);selectedIds.clear();editingProduct=null;resetMasterForm('type');resetMasterForm('season');resetMerchForm();save();refreshSelectors();refreshSupplyMerchSelectors();renderProducts();renderMasters();renderHome();renderExtras();calc();toast('Respaldo importado correctamente.')
 }catch(error){alert('No se pudo importar: '+error.message)}finally{e.target.value=''}});
 refreshSelectors();renderHome();renderProducts();renderMasters();previewPrice();calc();
-initSalesUI({getCatalog:()=>data,toast,go});
+initSalesUI({getCatalog:()=>data,toast,go,onSaleCreated:sale=>{
+  const count=syncLoyaltySales([sale]);if(count)refreshLoyaltyUI();return count;
+}});
 initLoyaltyUI({getSales:()=>getSalesBackup().records,toast});
+try{const count=syncLoyaltySales(getSalesBackup().records);if(count)refreshLoyaltyUI();}
+catch{toast('Hay ventas guardadas pendientes de acumular sellos. Exporta un respaldo y revisa el almacenamiento.');}
