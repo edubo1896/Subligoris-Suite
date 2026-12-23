@@ -105,7 +105,7 @@ function showSaleDetail(id){
   s$('sale-status-form').hidden=true;
   const isOld=sIsHistorical(sale),status=salePaymentStatus(sale),due=saleBalance(sale);
   s$('sale-detail-summary').textContent=isOld?'Importado sin alterar valores desde PEDIDOS. Las fechas exactas no están disponibles en el origen.':'Registro creado dentro de SubliGoris Suite.';
-  const meta=[['Cliente',sale.client],['Referencia',isOld?`PEDIDOS · fila ${sale.sourceRow}`:sale.id],['Fecha o período',sRecordedMonth(sale)],['Estatus de Pago',PAYMENT_LABELS[status]||status],['Estatus de Venta',STAGE_LABELS[sale.orderStatus]||'Sin dato'],[isOld?'Estado original en Excel':'Pago inicial registrado',isOld?(sale.paymentLabel||'Sin dato'):sMoney(sale.paymentReceived)],['Saldo pendiente',sMoney(due)]];
+  const meta=[['Cliente',sale.client],['Contacto',sale.contactPhone||'No registrado'],['Referencia',isOld?`PEDIDOS · fila ${sale.sourceRow}`:sale.id],['Fecha o período',sRecordedMonth(sale)],['Estatus de Pago',PAYMENT_LABELS[status]||status],['Estatus de Venta',STAGE_LABELS[sale.orderStatus]||'Sin dato'],[isOld?'Estado original en Excel':'Pago inicial registrado',isOld?(sale.paymentLabel||'Sin dato'):sMoney(sale.paymentReceived)],['Saldo pendiente',sMoney(due)]];
   const products=(sale.lines||[]).map(l=>`<tr><td>${sHtml(l.name)}<div class="hint">${sHtml(merchandiseName(guessedMerchandise(l)))}</div></td><td class="num">${sHtml(l.quantity)}</td><td class="num">${sMoney(l.unitPrice)}</td><td class="num">${sMoney(l.extraCharge)}</td><td class="num">${sIsHistorical(sale)?'Incluido en Excel':sMoney(l.discount)}</td><td class="num">${isOld?sMoney(sale.recordedTotal):sMoney(asMoney(l.quantity*l.unitPrice+l.extraCharge-l.discount))}</td></tr>`).join('');
   const flags=(sale.flags||[]).length?`<div class="note"><strong>Observaciones para revisar (${sale.flags.length})</strong><ul class="sale-warning-list">${sale.flags.map(x=>`<li>${sHtml(x)}</li>`).join('')}</ul>Los importes originales se conservan. Revisa las discrepancias antes de conciliarlas.</div>`:'<p class="hint">No se identificaron discrepancias automáticas en este registro.</p>';
   const snapshot=sale.history?.length?`<div class="panel"><div class="panel-head"><h3>Historial del registro</h3></div><div class="scroll"><table class="table"><thead><tr><th>Movimiento</th><th>Fecha</th><th>Motivo</th></tr></thead><tbody>${sale.history.map(h=>`<tr><td>${sHtml(h.action)}</td><td>${sHtml(h.at||'')}</td><td>${sHtml(h.action==='update_status'?`${STAGE_LABELS[h.fromOrderStatus]||'Sin dato'} → ${STAGE_LABELS[h.toOrderStatus]||'Sin dato'} · ${PAYMENT_LABELS[h.fromPaymentStatus]||'Por revisar'} → ${PAYMENT_LABELS[h.toPaymentStatus]||'Por revisar'}`:(h.reason||'—'))}</td></tr>`).join('')}</tbody></table></div></div>`:'';
@@ -190,7 +190,7 @@ function sHandleClientKeys(e){
 function sResetForm(){
   s$('sales-form').reset();sHideClientSuggestions();s$('sale-lines').innerHTML='';salesLineNo=0;
   const now=new Date(),localDay=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
-  s$('sale-date').value=localDay;s$('sale-initial-paid').disabled=false;s$('sale-courtesy').closest('.sale-gift-option').classList.remove('selected');salesNewRow();
+  s$('sale-date').value=localDay;s$('sale-stage').value='registrado';s$('sale-initial-paid').disabled=false;s$('sale-courtesy').closest('.sale-gift-option').classList.remove('selected');salesNewRow();
 }
 function sHandleProductChange(node){
   const productId=sLineField(node,'catalogProduct').value;
@@ -201,22 +201,25 @@ function sHandleProductChange(node){
   updateSalePreview();
 }
 function sSaveForm(e){e.preventDefault();
-  const values={client:s$('sale-client').value,date:s$('sale-date').value,orderStatus:s$('sale-stage').value,courtesy:s$('sale-courtesy').checked,paymentReceived:s$('sale-initial-paid').value,
+  const values={client:s$('sale-client').value,contactPhone:s$('sale-phone').value,date:s$('sale-date').value,orderStatus:'registrado',courtesy:s$('sale-courtesy').checked,paymentReceived:s$('sale-initial-paid').value,
     notes:s$('sale-notes').value,lines:sReadLines()};
   try{if(values.lines.some(line=>!line.productId))throw new Error('Selecciona un producto del Catálogo 3D para cada partida.');
     const created=createSale(salesState,values);if(!saveSales()){salesState.records=salesState.records.filter(x=>x.id!==created.id);return;}
-    refreshSalesUI();sToast('Venta registrada y guardada.');showSaleDetail(created.id);
+    refreshSalesUI();showSaleDetail(created.id);
+    try{const credited=saleUiCtx.onSaleCreated?.(created);sToast(credited?'Venta guardada. Se actualizaron los sellos del cliente.':'Venta registrada y guardada.');}
+    catch(err){sToast('Venta guardada, pero no se pudieron actualizar los sellos. Se reintentará al abrir la Suite.');}
+
   }catch(err){sToast(err.message)}
 }
 function sExportCSV(){
   const cell=value=>{let text=String(value??'');if(/^[=+\-@\t\r]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"'};
-  const rows=[['ID','Origen','Fila Excel','Mes','Fecha','Cliente','Productos','Estado pago','Estado elaboración','Importe','Utilidad','Saldo','Activo','Observaciones revisión','Motivo baja']];
-  salesState.records.forEach(s=>rows.push([s.id,s.source,s.sourceRow||'',saleMonth(s),s.date||'',s.client,s.lines.map(l=>`${l.name} x${l.quantity}`).join(' | '),PAYMENT_LABELS[salePaymentStatus(s)],STAGE_LABELS[s.orderStatus],saleTotal(s)??'',saleProfit(s)??'',saleBalance(s)??'',s.active!==false?'Sí':'No',(s.flags||[]).join(' / '),s.deletionReason||'']));
+  const rows=[['ID','Origen','Fila Excel','Mes','Fecha','Cliente','Teléfono de contacto','Productos','Estado pago','Estado elaboración','Importe','Utilidad','Saldo','Activo','Observaciones revisión','Motivo baja']];
+  salesState.records.forEach(s=>rows.push([s.id,s.source,s.sourceRow||'',saleMonth(s),s.date||'',s.client,s.contactPhone||'',s.lines.map(l=>`${l.name} x${l.quantity}`).join(' | '),PAYMENT_LABELS[salePaymentStatus(s)],STAGE_LABELS[s.orderStatus],saleTotal(s)??'',saleProfit(s)??'',saleBalance(s)??'',s.active!==false?'Sí':'No',(s.flags||[]).join(' / '),s.deletionReason||'']));
   const blob=new Blob(['\ufeff'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SubliGoris_Ventas_v0_6_Privado.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);sToast('CSV de ventas exportado. Contiene información privada de clientes.');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SubliGoris_Ventas_v0_7_1_Privado.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);sToast('CSV de ventas exportado. Contiene información privada de clientes.');
 }
-export function initSalesUI({getCatalog,go,toast}){
-  saleUiCtx={getCatalog,go,toast};
+export function initSalesUI({getCatalog,go,toast,onSaleCreated}){
+  saleUiCtx={getCatalog,go,toast,onSaleCreated};
   document.addEventListener('subligoris:tab',e=>{if(e.detail==='ventas')refreshSalesUI();if(e.detail==='nuevaventa')sResetForm();});
   ['sales-client','sales-product','sales-period','sales-payment','sales-merch','sales-stage'].forEach(id=>s$(id).addEventListener('change',refreshSalesUI));
   s$('sales-clear').addEventListener('click',()=>{['sales-client','sales-product','sales-period','sales-payment','sales-merch','sales-stage'].forEach(id=>s$(id).value='');refreshSalesUI()});
