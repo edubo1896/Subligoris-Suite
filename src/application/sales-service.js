@@ -2,9 +2,10 @@ import {uid} from '../domain/text.js';
 import {validateSaleInput,validateSaleDeactivation,saleTotal,salePaymentStatus,SALE_PAYMENT_STATES,SALE_ORDER_STATES,asMoney} from '../domain/sales.js';
 // Casos de uso del nuevo módulo. Los registros históricos se mantienen inmutables.
 export function createSale(state,values,now=new Date().toISOString()){
-  const valid=validateSaleInput(values);
+  // La aplicación impone el estado inicial, aun si una interfaz envía otro valor.
+  const valid=validateSaleInput({...values,orderStatus:'registrado'});
   const entry={id:uid('venta_'),source:'suite_v06',sourceRow:null,period:null,
-    ...valid,lines:valid.lines.map(x=>({...x,id:uid('partida_')})),active:true,flags:[],history:[{action:'create',at:now}]};
+    ...valid,loyaltyAutoAccrue:true,lines:valid.lines.map(x=>({...x,id:uid('partida_')})),active:true,flags:[],history:[{action:'create',at:now}]};
   state.records.push(entry);return entry;
 }
 export function deactivateSale(state,id,reason,now=new Date().toISOString()){
