@@ -191,3 +191,15 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 @media(max-width:760px){.loyalty-columns{grid-template-columns:1fr}}
 @media(max-width:590px){.loyalty-main{padding:16px}.loyalty-stamps{gap:5px;margin:18px 0}.loyalty-stamp{border-width:1.5px;font-size:14px}.loyalty-numbers{gap:7px}.loyalty-numbers>div{padding:10px 8px}.loyalty-numbers strong{font-size:16px}.loyalty-numbers span{font-size:10px}.loyalty-reward-item{align-items:flex-start;flex-wrap:wrap}.loyalty-reward-actions{width:100%;justify-content:flex-end}}
 @media(max-width:365px){.loyalty-numbers{grid-template-columns:1fr}.loyalty-numbers strong{font-size:20px}}
+
+/* v0.7.1 · Lealtad desde ventas, tarjeta de canje a todo lo ancho y datos de contacto. */
+.loyalty-redemption-wide{display:block;width:100%;margin:15px 0}
+.loyalty-redemption-wide>.panel{width:100%;min-width:0}
+.loyalty-redemption-wide .loyalty-gift-art{margin:14px 0 12px}
+.loyalty-redemption-wide #loyalty-redeem-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,auto);gap:14px;align-items:end}
+.loyalty-redemption-wide #loyalty-redeem-form .field{margin:0}
+.loyalty-redemption-wide #loyalty-redeem-button{min-width:240px}
+.sale-finance-controls{display:grid;gap:13px;max-width:700px;margin:18px 0 16px}
+.sale-finance-controls .field{margin:0}
+.sale-finance-controls .sale-gift-option{width:100%}
+@media(max-width:700px){.loyalty-redemption-wide #loyalty-redeem-form{grid-template-columns:1fr}.loyalty-redemption-wide #loyalty-redeem-button{min-width:0}}
