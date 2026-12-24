@@ -21,7 +21,7 @@ export function initCloudUI({getLocalBackup,applyRemoteBackup,saveSafetyBackup,t
     const config=getConfiguredConnection();
     const status=getConnectionStatus();
     service=createCloudSyncService({repository:new SupabaseSnapshotRepository(config),getLocalBackup,applyRemoteBackup,saveSafetyBackup});
-    el('cloud-config-status').textContent=`Proyecto configurado: ${status.url} · Productos: ${status.productsSchema}`;
+    el('cloud-config-status').textContent=`Proyecto configurado: ${status.url} · Esquemas operativos: ${[...new Set(Object.values(status.schemas))].join(', ')}`;
     setMessage('Conexión cargada desde config.js. Inicia sesión con Supabase Auth para operar.');
   }catch(error){
     el('cloud-config-status').textContent='Conexión no configurada';
