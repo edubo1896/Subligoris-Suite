@@ -1,3 +1,5 @@
+> **Nota de compatibilidad:** esta guía describe la v0.8.1. Desde la v0.8.2, la URL, la clave pública y el esquema de Productos se configuran únicamente en `config.js`, no en Ajustes. Consulta `CONFIGURACION_SUPABASE_v0_8_2.md` en la raíz del proyecto.
+
 # SubliGoris v0.8.1 · Tablas existentes de Supabase
 
 ## Importante
