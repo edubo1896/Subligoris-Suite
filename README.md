@@ -307,4 +307,17 @@ Se ejecutaron 35 pruebas de Node.js y pruebas de interfaz en Chromium con almace
 | Tests | `tests/relational.test.mjs` | Validación de mapeos, autenticación y cambios. |
 
 **Archivos modificados respecto de v0.8.0:** `index.html`, `assets/styles.css`, `src/presentation/app.js`, `scripts/build-standalone.mjs`, `package.json`, `README.md`.
-[README.md](https://github.com/user-attachments/files/36818141/README.md)
+
+---
+
+## v0.8.2 · Conexión por archivo, sin captura de configuración en interfaz
+
+- **Nuevo archivo de raíz** `config.js`: `supabase.url`, `supabase.publishableKey`, `supabase.productsSchema`. Editarlo es suficiente para configurar la aplicación modular de GitHub Pages; no necesitas tocar Ajustes ni volver a compilar el proyecto modular.
+- La URL y clave pública **ya no se solicitan ni se guardan desde Ajustes**. Se conserva únicamente el login de usuario de Supabase Auth y los controles operativos de importación/publicación.
+- La pantalla muestra proyecto y esquema como **datos de solo lectura**; **no muestra la clave**.
+- `src/infrastructure/connection-config.js` concentra lectura/validación del archivo. Los módulos de infraestructura de Supabase obtienen la conexión desde ese adaptador. Nada se lee de la configuración histórica en `localStorage`.
+- La construcción HTML de un solo archivo incrusta el `config.js` vigente; si cambias este archivo después, vuelve a ejecutar `npm run build` para regenerar el HTML.
+- No subas secretos de Supabase (`sb_secret_`, `service_role`) ni contraseñas al repositorio. La clave pública **no da seguridad por sí sola**: configura Auth y RLS.
+- Guía completa: [`CONFIGURACION_SUPABASE_v0_8_2.md`](CONFIGURACION_SUPABASE_v0_8_2.md).
+- Esta actualización **no cambia la estructura de PostgreSQL ni implementa sincronización automática de ventas y lealtad**.
+[README.md](https://github.com/user-attachments/files/36820539/README.md)
