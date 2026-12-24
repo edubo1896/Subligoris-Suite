@@ -1,15 +1,14 @@
 // Infraestructura REST para las tablas YA existentes del usuario.
 // No incorpora credenciales secretas ni crea tablas en la aplicación.
 import {SupabaseSnapshotRepository} from './supabase-rest.js';
-import {getConfiguredConnection} from './connection-config.js';
-export const PRODUCT_SCHEMAS=['catalogo','public','sistema'];
+import {getConfiguredConnection,validateTableSchemas} from './connection-config.js';
 export function getRelationalConnection(){
   return getConfiguredConnection();
 }
 export class SupabaseRelationalRepository {
-  constructor(config,{fetchImpl,sessionStore,productSchema='catalogo'}={}){
-    if(!PRODUCT_SCHEMAS.includes(productSchema))throw new Error('Esquema de Productos no permitido.');
-    this.productSchema=productSchema;
+  constructor(config,{fetchImpl,sessionStore,schemas,productSchema}={}){
+    this.schemas=validateTableSchemas({...((productSchema===undefined)?{}:{productos:productSchema}),...(schemas||{})});
+    this.productSchema=this.schemas.productos; // Alias de compatibilidad con la v0.8.2.
     this.client=new SupabaseSnapshotRepository(config,{...(fetchImpl?{fetchImpl}:{}),...(sessionStore?{sessionStore}:{})});
   }
   get authenticated(){return this.client.authenticated;}
@@ -27,8 +26,8 @@ export class SupabaseRelationalRepository {
   async readAll(){
     if(!this.authenticated)throw new Error('Inicia sesión en Supabase desde Ajustes antes de consultar las tablas.');
     const [products,types,seasons,merchandise,supplies,settings]=await Promise.all([
-      this.list(this.productSchema,'Productos'),this.list('sistema','TipoProducto'),this.list('sistema','Temporada'),
-      this.list('sistema','TipoMercancia'),this.list('catalogo','Insumos'),this.list('sistema','Configuracion')
+      this.list(this.schemas.productos,'Productos'),this.list(this.schemas.tipoProducto,'TipoProducto'),this.list(this.schemas.temporada,'Temporada'),
+      this.list(this.schemas.tipoMercancia,'TipoMercancia'),this.list(this.schemas.insumos,'Insumos'),this.list(this.schemas.configuracion,'Configuracion')
     ]);
     return {products,types,seasons,merchandise,supplies,settings};
   }
@@ -47,4 +46,10 @@ export class SupabaseRelationalRepository {
     if(!Array.isArray(result)||result.length!==1||!Number.isInteger(Number(result[0].ID)))throw new Error(`No se confirmó el alta en ${table}.`);
     return result[0];
   }
+  // Operaciones semánticas para que Application no conozca esquemas PostgreSQL.
+  updateProduct(id,values,baseline){return this.update(this.schemas.productos,'Productos',id,values,baseline);}
+  createProduct(values){return this.create(this.schemas.productos,'Productos',values);}
+  updateSupply(id,values,baseline){return this.update(this.schemas.insumos,'Insumos',id,values,baseline);}
+  createSupply(values){return this.create(this.schemas.insumos,'Insumos',values);}
+  updateSetting(id,values,baseline){return this.update(this.schemas.configuracion,'Configuracion',id,values,baseline);}
 }
