@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 
-HTML = Path('/mnt/data/SubliGoris_Suite_v0_8_0_PUBLICA.html').read_text()
+HTML = Path('/mnt/data/SubliGoris_Suite_v0_8_2_PUBLICA.html').read_text().replace("url: '', //","url: 'https://demo-project.supabase.co', //",1).replace("publishableKey: '', //","publishableKey: 'sb_publishable_test-demo', //",1)
 JS_SETUP = r'''
 window.__mocks = { local:new Map(),session:new Map(),remote:null };
 function storage(map){return {getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};}
@@ -33,10 +33,8 @@ with sync_playwright() as p:
         page.evaluate(JS_SETUP)
         page.set_content(HTML,wait_until='load')
         page.locator('[data-tab="ajustes"]').click()
-        page.locator('#cloud-url').fill('https://demo-project.supabase.co')
-        page.locator('#cloud-key').fill('sb_publishable_test-demo')
-        page.locator('#cloud-save-config').click()
-        assert 'configurada' in page.locator('#cloud-message').inner_text().lower()
+        assert '#cloud-url' not in page.content()
+        assert 'demo-project.supabase.co' in page.locator('#cloud-config-status').inner_text()
         page.locator('#cloud-email').fill('test@subligoris.mx')
         page.locator('#cloud-password').fill('contrasena-de-pruebas')
         page.locator('#cloud-login').click()
