@@ -1,5 +1,5 @@
 import {getRelationalConnection,SupabaseRelationalRepository} from '../infrastructure/supabase-relational-rest.js';
-import {getConfiguredProductsSchema} from '../infrastructure/connection-config.js';
+import {getConfiguredSchemas} from '../infrastructure/connection-config.js';
 import {createRelationalSyncService} from '../application/relational-sync-service.js';
 
 // Presentación exclusiva: no contiene reglas financieras ni SQL.
@@ -9,13 +9,21 @@ export function initRelationalUI({getLocal,applyImported,saveSafetyBackup,saveCa
   let busy=false,service=null,connectedKey='';
   const say=message=>{el('rel-message').textContent=message;};
   const update=()=>{ids.forEach(id=>{el(id).disabled=busy;});};
-  try{el('rel-products-schema').textContent=getConfiguredProductsSchema();}catch{el('rel-products-schema').textContent='Sin configurar';}
+  const schemaLabels={productos:'Productos',insumos:'Insumos',tipoProducto:'TipoProducto',tipoMercancia:'TipoMercancia',temporada:'Temporada',configuracion:'Configuración'};
+  try{
+    const schemas=getConfiguredSchemas();
+    el('rel-products-schema').textContent=schemas.productos;
+    el('rel-schemas-summary').textContent=Object.entries(schemaLabels).map(([key,title])=>`${title}: ${schemas[key]}`).join(' · ');
+  }catch(error){
+    el('rel-products-schema').textContent='Sin configurar';
+    el('rel-schemas-summary').textContent=error.message;
+  }
   const currentService=()=>{
     const config=getRelationalConnection();
-    const productSchema=getConfiguredProductsSchema();
-    const key=`${config.url}|${config.key}|${productSchema}`;
+    const schemas=getConfiguredSchemas();
+    const key=JSON.stringify([config.url,config.key,schemas]);
     if(!service||key!==connectedKey){
-      const repository=new SupabaseRelationalRepository(config,{productSchema});
+      const repository=new SupabaseRelationalRepository(config,{schemas});
       if(!repository.authenticated)throw new Error('Inicia sesión arriba en «Base de datos · Supabase PostgreSQL» y vuelve a intentar.');
       service=createRelationalSyncService(repository,{getLocal,applyImported,saveSafetyBackup});
       connectedKey=key;
