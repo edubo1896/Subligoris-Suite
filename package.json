@@ -1,19 +1,7 @@
-/* SubliGoris Suite v0.8.3 · conexión mediante archivo para GitHub Pages.
- * Sólo admite claves PÚBLICAS (sb_publishable_ o anon). Nunca uses aquí
- * service_role, sb_secret_, contraseñas ni cadenas privadas PostgreSQL.
- * Los esquemas deben estar expuestos en Supabase Data API y protegidos con RLS.
- */
-window.SUBLIGORIS_CONFIG = Object.freeze({
-  supabase: Object.freeze({
-    url: '', // Ejemplo: 'https://tu-proyecto.supabase.co'
-    publishableKey: '', // Clave pública, no secreta
-    schemas: Object.freeze({
-      productos: 'catalogo',
-      insumos: 'catalogo',
-      tipoProducto: 'sistema',
-      tipoMercancia: 'sistema',
-      temporada: 'sistema',
-      configuracion: 'sistema'
-    })
-  })
-});
+{
+  "name": "subligoris-suite",
+  "version": "0.8.3",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node --test tests/*.test.mjs", "build": "node scripts/build-standalone.mjs"}
+}
