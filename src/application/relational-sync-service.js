@@ -84,20 +84,20 @@ export function createRelationalSyncService(repository,{getLocal,applyImported,s
       // antes de continuar, porque las operaciones previas pudieron concluir.
       baseline=null;
       for(const {row,payload} of changes.productsUpdated){
-        await repository.update(repository.productSchema,'Productos',row.ID,payload,{Precio:row.Precio,EstaActivo:row.EstaActivo});counts.count++;counts.products++;
+        await repository.updateProduct(row.ID,payload,{Precio:row.Precio,EstaActivo:row.EstaActivo});counts.count++;counts.products++;
       }
       for(const {product,payload} of changes.productsCreated){
-        const result=await repository.create(repository.productSchema,'Productos',payload);
+        const result=await repository.createProduct(payload);
         product.remoteId=Number(result.ID);counts.count++;counts.products++;
       }
       for(const {row,payload} of changes.suppliesUpdated){
-        await repository.update('catalogo','Insumos',row.ID,payload,{Descripcion:row.Descripcion});counts.count++;counts.supplies++;
+        await repository.updateSupply(row.ID,payload,{Descripcion:row.Descripcion});counts.count++;counts.supplies++;
       }
       for(const {item,payload} of changes.suppliesCreated){
-        await repository.create('catalogo','Insumos',payload);counts.count++;counts.supplies++;
+        await repository.createSupply(payload);counts.count++;counts.supplies++;
       }
       for(const {row,payload} of changes.settingsUpdated){
-        await repository.update('sistema','Configuracion',row.ID,payload,{Valor:row.Valor});counts.count++;counts.settings++;
+        await repository.updateSetting(row.ID,payload,{Valor:row.Valor});counts.count++;counts.settings++;
       }
       // El estado local ya contiene los valores aprobados. Una nueva importación
       // reconcilia IDs nuevos y establece la siguiente línea base.
