@@ -203,3 +203,21 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 .sale-finance-controls .field{margin:0}
 .sale-finance-controls .sale-gift-option{width:100%}
 @media(max-width:700px){.loyalty-redemption-wide #loyalty-redeem-form{grid-template-columns:1fr}.loyalty-redemption-wide #loyalty-redeem-button{min-width:0}}
+
+/* v0.8.0 · Conexión opcional a PostgreSQL/Supabase */
+.cloud-panel{border-color:#c9e0e1}
+.cloud-pill{font-size:11px;padding:6px 9px;border-radius:20px;background:#ecf6f5;color:#206b6a;font-weight:800;white-space:nowrap}
+.cloud-config-grid{margin:15px 0 12px}
+.cloud-login-form{padding:17px;background:#f8fbfc;border:1px solid #e1ebed;border-radius:13px;margin-top:18px}
+.cloud-login-form .actions{margin-top:12px}
+.cloud-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 12px}
+.cloud-message{background:#edf8f5;border:1px solid #cde8df;border-radius:12px;padding:12px 14px;color:#1d5c55;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.cloud-panel code{overflow-wrap:anywhere}
+@media(max-width:590px){.cloud-actions .btn{flex:1 1 100%}.cloud-login-form{padding:12px}.cloud-panel .actions .btn{min-width:140px}}
+
+/* v0.8.1: integración relacional sobre el mismo lenguaje visual */
+.relational-panel{border-color:#cce7de;background:linear-gradient(145deg,#ffffff,#f7fcfa)}
+.relational-schema-grid{max-width:460px;margin:14px 0}
+.relational-panel .cloud-actions{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}
+.relational-panel .cloud-actions .btn{min-height:40px}
+@media(max-width:620px){.relational-panel .cloud-actions .btn{flex:1 1 100%;width:100%}}
