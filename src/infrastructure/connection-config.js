@@ -1,8 +1,30 @@
-// Adaptador de infraestructura: única fuente de configuración de conexión.
-// Se obtiene de config.js (estático) y NUNCA de un formulario ni de localStorage.
+// Infraestructura: única fuente de conexión y esquemas; nunca formulario/localStorage.
 import {validateCloudConnection} from './supabase-rest.js';
 
-const ALLOWED_PRODUCT_SCHEMAS=['catalogo','public','sistema'];
+export const DEFAULT_TABLE_SCHEMAS=Object.freeze({
+  productos:'catalogo',
+  insumos:'catalogo',
+  tipoProducto:'sistema',
+  tipoMercancia:'sistema',
+  temporada:'sistema',
+  configuracion:'sistema'
+});
+
+const IDENTIFIER=/^[a-z_][a-z0-9_]*$/;
+
+export function validateTableSchemas(raw={}){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('supabase.schemas debe ser un objeto con un esquema por tabla en config.js.');
+  const keys=Object.keys(DEFAULT_TABLE_SCHEMAS);
+  for(const key of Object.keys(raw))if(!keys.includes(key))throw new Error(`Clave de esquema «${key}» desconocida en config.js. Revisa el nombre de la tabla.`);
+  const result={};
+  for(const key of keys){
+    const candidate=raw[key]??DEFAULT_TABLE_SCHEMAS[key];
+    if(typeof candidate!=='string'||!IDENTIFIER.test(candidate.trim()))
+      throw new Error(`Esquema inválido para ${key}: utiliza un único nombre sin comas (ejemplo: catalogo o sistema) en config.js.`);
+    result[key]=candidate.trim();
+  }
+  return Object.freeze(result);
+}
 
 export function getConfiguredConnection(source=globalThis.SUBLIGORIS_CONFIG){
   const raw=source?.supabase;
@@ -12,14 +34,20 @@ export function getConfiguredConnection(source=globalThis.SUBLIGORIS_CONFIG){
   return validateCloudConnection({url:raw.url,key:raw.publishableKey});
 }
 
+export function getConfiguredSchemas(source=globalThis.SUBLIGORIS_CONFIG){
+  const raw=source?.supabase||{};
+  if(Object.prototype.hasOwnProperty.call(raw,'schemas') && (!raw.schemas||typeof raw.schemas!=='object'||Array.isArray(raw.schemas)))
+    throw new Error('supabase.schemas debe ser un objeto con una propiedad por tabla en config.js.');
+  // Compatibilidad con el archivo anterior v0.8.2 (productsSchema).
+  // Si existe "schemas.productos", tiene prioridad sobre productsSchema.
+  const legacy=raw.productsSchema==null?{}:{productos:raw.productsSchema};
+  return validateTableSchemas({...legacy,...(raw.schemas??{})});
+}
+
 export function getConfiguredProductsSchema(source=globalThis.SUBLIGORIS_CONFIG){
-  const schema=String(source?.supabase?.productsSchema||'catalogo').trim();
-  if(!ALLOWED_PRODUCT_SCHEMAS.includes(schema))throw new Error('productsSchema debe ser catalogo, public o sistema en config.js.');
-  return schema;
+  return getConfiguredSchemas(source).productos;
 }
 
 export function getConnectionStatus(source=globalThis.SUBLIGORIS_CONFIG){
-  const connection=getConfiguredConnection(source);
-  const schema=getConfiguredProductsSchema(source);
-  return {url:connection.url,productsSchema:schema}; // Nunca regresa la clave en la interfaz.
+  return {url:getConfiguredConnection(source).url,schemas:getConfiguredSchemas(source)}; // Nunca mostrar la clave.
 }
