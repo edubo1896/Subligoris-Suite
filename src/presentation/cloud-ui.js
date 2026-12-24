@@ -1,38 +1,33 @@
 import {createCloudSyncService} from '../application/cloud-sync-service.js';
-import {CLOUD_CONFIG_KEY,validateCloudConnection,SupabaseSnapshotRepository} from '../infrastructure/supabase-rest.js';
+import {SupabaseSnapshotRepository} from '../infrastructure/supabase-rest.js';
+import {getConfiguredConnection,getConnectionStatus} from '../infrastructure/connection-config.js';
 
-// Presentación de la conexión opcional. No toca datos sin confirmación explícita.
+// Presentación: autenticación de usuario, no captura ni almacenamiento de configuración.
 export function initCloudUI({getLocalBackup,applyRemoteBackup,saveSafetyBackup,toast}){
   const el=id=>document.getElementById(id);
   let service=null;
-  const buttons=['cloud-login','cloud-upload','cloud-download','cloud-check','cloud-logout','cloud-save-config'];
-  const setMessage=(text)=>{el('cloud-message').textContent=text;};
+  const buttons=['cloud-login','cloud-upload','cloud-download','cloud-check','cloud-logout'];
+  const setMessage=text=>{el('cloud-message').textContent=text;};
   const busy=state=>buttons.forEach(id=>{el(id).disabled=state;});
   const update=()=>{
     const signed=Boolean(service?.authenticated);
     el('cloud-identity').textContent=signed?`Sesión: ${service.email}`:'Sin sesión iniciada';
     ['cloud-upload','cloud-download','cloud-check','cloud-logout'].forEach(id=>{el(id).disabled=!signed;});
-    el('cloud-login').disabled=signed;
-    el('cloud-email').disabled=signed;
-    el('cloud-password').disabled=signed;
+    el('cloud-login').disabled=signed||!service;
+    el('cloud-email').disabled=signed||!service;
+    el('cloud-password').disabled=signed||!service;
   };
-  const makeService=config=>createCloudSyncService({repository:new SupabaseSnapshotRepository(config),getLocalBackup,applyRemoteBackup,saveSafetyBackup});
   try{
-    const cached=JSON.parse(localStorage.getItem(CLOUD_CONFIG_KEY)||'null');
-    if(cached){const config=validateCloudConnection(cached);el('cloud-url').value=config.url;el('cloud-key').value=config.key;service=makeService(config);}
-  }catch{setMessage('La configuración previa no es válida. Vuelve a capturar los datos del proyecto.');}
+    const config=getConfiguredConnection();
+    const status=getConnectionStatus();
+    service=createCloudSyncService({repository:new SupabaseSnapshotRepository(config),getLocalBackup,applyRemoteBackup,saveSafetyBackup});
+    el('cloud-config-status').textContent=`Proyecto configurado: ${status.url} · Productos: ${status.productsSchema}`;
+    setMessage('Conexión cargada desde config.js. Inicia sesión con Supabase Auth para operar.');
+  }catch(error){
+    el('cloud-config-status').textContent='Conexión no configurada';
+    setMessage(error.message);
+  }
   update();
-  el('cloud-save-config').addEventListener('click',()=>{
-    try{
-      const config=validateCloudConnection({url:el('cloud-url').value,key:el('cloud-key').value});
-      service?.logout();
-      localStorage.setItem(CLOUD_CONFIG_KEY,JSON.stringify(config));
-      service=makeService(config);
-      el('cloud-password').value='';
-      setMessage('Conexión pública configurada. Inicia sesión con tu usuario de Supabase Auth.');
-      update();toast('Configuración de base de datos guardada.');
-    }catch(error){setMessage(error.message);}
-  });
   async function run(action){
     busy(true);
     try{await action();}
@@ -40,10 +35,10 @@ export function initCloudUI({getLocalBackup,applyRemoteBackup,saveSafetyBackup,t
     finally{busy(false);update();}
   }
   el('cloud-login-form').addEventListener('submit',e=>{e.preventDefault();run(async()=>{
-    if(!service)throw new Error('Primero guarda la URL y la clave pública del proyecto.');
+    if(!service)throw new Error('Configura la conexión en config.js y recarga la aplicación.');
     await service.login(el('cloud-email').value,el('cloud-password').value);
     el('cloud-password').value='';
-    setMessage(`Conectado: ${service.email}. Los datos todavía están guardados en este navegador. Consulta la nube para conocer su estado.`);
+    setMessage(`Conectado: ${service.email}. Consulta la nube para conocer su estado.`);
     toast('Sesión de Supabase iniciada.');
   });});
   el('cloud-check').addEventListener('click',()=>run(async()=>{
