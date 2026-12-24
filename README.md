@@ -1,4 +1,4 @@
-# SubliGoris Suite v0.8.0 — Integración inicial con base de datos PostgreSQL
+# SubliGoris Suite — Historial y módulos (versión actual: 0.8.3)
 
 ## Nuevo en esta versión
 
@@ -24,7 +24,7 @@
 
 ### Actualización desde v0.7.1
 
-Los datos anteriores siguen intactos: `sg_suite_3d_05`, `sg_suite_costs_05`, `sg_suite_sales_06` y `sg_suite_loyalty_07`. La URL y clave pública se guardan en `sg_suite_cloud_config_08`, y la sesión temporal en `sg_suite_cloud_session_08` de sessionStorage. Los archivos JSON exportados no incluyen tokens ni credenciales.
+Los datos anteriores siguen intactos: `sg_suite_3d_05`, `sg_suite_costs_05`, `sg_suite_sales_06` y `sg_suite_loyalty_07`. Desde v0.8.2, la URL y clave pública se leen de `config.js`; la sesión temporal permanece en `sg_suite_cloud_session_08` de sessionStorage. Los archivos JSON exportados no incluyen tokens ni credenciales.
 
 **Archivos modificados:** `index.html`, `assets/styles.css`, `src/presentation/app.js`, `scripts/build-standalone.mjs`, `package.json`, `README.md`.
 
@@ -320,4 +320,19 @@ Se ejecutaron 35 pruebas de Node.js y pruebas de interfaz en Chromium con almace
 - No subas secretos de Supabase (`sb_secret_`, `service_role`) ni contraseñas al repositorio. La clave pública **no da seguridad por sí sola**: configura Auth y RLS.
 - Guía completa: [`CONFIGURACION_SUPABASE_v0_8_2.md`](CONFIGURACION_SUPABASE_v0_8_2.md).
 - Esta actualización **no cambia la estructura de PostgreSQL ni implementa sincronización automática de ventas y lealtad**.
-[README.md](https://github.com/user-attachments/files/36820539/README.md)
+
+---
+
+## v0.8.3 · Esquemas por tabla en `config.js`
+
+- Define `supabase.schemas` con seis propiedades: `productos`, `insumos`, `tipoProducto`, `tipoMercancia`, `temporada` y `configuracion`. Cada propiedad se configura **sin comas**, con un solo esquema.
+- `src/infrastructure/connection-config.js` valida las propiedades y el nombre de cada esquema, con valores predeterminados que coinciden con tu estructura actual. Conserva compatibilidad con `productsSchema` de v0.8.2.
+- `src/infrastructure/supabase-relational-rest.js` utiliza las propiedades correspondientes en `Accept-Profile` (consultas) y `Content-Profile` (altas/actualizaciones). Incluye métodos específicos para que **Application no dependa de nombres de esquemas**.
+- Ajustes solo muestra la configuración vigente, sin permitir editarla desde la interfaz; se mantiene el inicio de sesión y el flujo de importación/publicación.
+- No hay cambios de SQL ni migración de datos. Para esquemas distintos a `catalogo`/`sistema`, adapta las políticas RLS, permisos y esquemas expuestos en Supabase.
+- **Documentación principal:** [`CONFIGURACION_SUPABASE_v0_8_3.md`](CONFIGURACION_SUPABASE_v0_8_3.md).
+
+**Archivos nuevos:** `CONFIGURACION_SUPABASE_v0_8_3.md`.
+
+**Archivos modificados:** `config.js`, `index.html`, `src/infrastructure/connection-config.js`, `src/infrastructure/supabase-relational-rest.js`, `src/application/relational-sync-service.js`, `src/presentation/relational-ui.js`, `src/presentation/cloud-ui.js`, `scripts/build-standalone.mjs`, `package.json`, `README.md`, `CONFIGURACION_SUPABASE_v0_8_2.md`, `tests/connection-config.test.mjs`, `tests/relational.test.mjs`, `tests/connection_ui_test.py`, `tests/relational_ui_test.py`, `tests/cloud_ui_test.py`, `database/README_OPERACIONAL_081.md`.
+[README.md](https://github.com/user-attachments/files/36820747/README.md)
