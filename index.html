@@ -10,7 +10,7 @@
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.7.0</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.8.0</span></div>
     <div class="eyebrow">Administración comercial</div>
     <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones, ventas y lealtad en una misma plataforma.</p>
   </div>
@@ -262,7 +262,31 @@
     <div class="actions"><button class="btn primary" id="saveconfig" type="button">Guardar configuración</button><button class="btn secondary" id="exportjson" type="button">Exportar respaldo</button><label class="btn secondary" for="importjson" style="cursor:pointer">Importar respaldo</label><input id="importjson" type="file" accept="application/json" hidden></div>
     <p class="foot">Los cambios se guardan al presionar «Guardar configuración». Solo los insumos seleccionados se incluyen en la cotización; si seleccionas uno sin precio configurado, el precio final quedará pendiente.</p>
   </div>
-  <div class="note">Datos guardados únicamente en este navegador. El respaldo contiene también clientes, ventas y el programa de lealtad: no lo compartas públicamente.</div>
+  <div class="panel cloud-panel" id="cloud-panel">
+    <div class="panel-head"><div><h3>Base de datos · Supabase PostgreSQL</h3><p class="hint">Etapa 1: respaldos de la suite en la nube con cuenta privada. Subir y descargar son acciones manuales; la app continúa guardando las operaciones en este navegador.</p></div><span class="cloud-pill">Opcional</span></div>
+    <div class="note">Antes de usar esta sección, crea un proyecto en Supabase y ejecuta <code>database/001_cloud_snapshots.sql</code> desde SQL Editor. <strong>Nunca</strong> ingreses una clave <code>service_role</code> o <code>sb_secret_</code>. La contraseña no se guarda; la sesión se conserva solo en esta pestaña.</div>
+    <div class="formgrid cloud-config-grid">
+      <div class="field"><label for="cloud-url">URL de Supabase *</label><input type="url" id="cloud-url" placeholder="https://tu-proyecto.supabase.co" inputmode="url" autocomplete="off"></div>
+      <div class="field"><label for="cloud-key">Clave pública (publishable / anon) *</label><input type="text" id="cloud-key" placeholder="sb_publishable_..." autocomplete="off" spellcheck="false"></div>
+    </div>
+    <div class="actions"><button class="btn" id="cloud-save-config" type="button">Guardar conexión</button></div>
+    <form id="cloud-login-form" class="cloud-login-form"><div class="formgrid">
+      <div class="field"><label for="cloud-email">Correo del usuario</label><input id="cloud-email" type="email" autocomplete="username" placeholder="tu-correo@ejemplo.com" required></div>
+      <div class="field"><label for="cloud-password">Contraseña</label><input id="cloud-password" type="password" autocomplete="current-password" required></div>
+    </div><div class="actions"><button class="btn primary" id="cloud-login" type="submit">Iniciar sesión</button><button class="btn" id="cloud-logout" type="button" disabled>Cerrar sesión</button><span id="cloud-identity" class="hint">Sin sesión iniciada</span></div></form>
+    <div class="cloud-actions"><button class="btn" id="cloud-check" type="button" disabled>Consultar nube</button><button class="btn primary" id="cloud-upload" type="button" disabled>↑ Subir respaldo</button><button class="btn" id="cloud-download" type="button" disabled>↓ Descargar y reemplazar local</button></div>
+    <p id="cloud-message" role="status" aria-live="polite" class="cloud-message">Configura la conexión para empezar. Si tu nube ya tiene datos, descárgalos antes de intentar subir cambios.</p>
+    <p class="foot">El respaldo remoto pertenece a la cuenta autenticada y está protegido con Row Level Security (RLS). Esta etapa no permite colaboración entre usuarios ni resolución automática de conflictos.</p>
+  </div>
+  <div class="panel relational-panel" id="relational-panel">
+    <div class="panel-head"><div><h3>Tablas operativas · Supabase (v0.8.1)</h3><p class="hint">Conexión real con Productos, Insumos y Configuración. Utiliza el mismo inicio de sesión de arriba. Las tablas TipoProducto, Temporada y TipoMercancia se consultan como catálogos de referencia.</p></div><span class="cloud-pill">Relacional</span></div>
+    <div class="note">En <strong>Supabase → Data API → Exposed schemas</strong> habilita <code>catalogo</code> y <code>sistema</code>; aplica políticas RLS limitadas a tu usuario. Consulta <code>database/002_operational_access.sql</code>. Primero importa y después publica los cambios revisados. Los registros existentes NO se sustituyen masivamente.</div>
+    <div class="formgrid relational-schema-grid"><div class="field"><label for="rel-products-schema">Esquema donde está Productos</label><select id="rel-products-schema"><option value="catalogo">catalogo.Productos</option><option value="public">public.Productos</option><option value="sistema">sistema.Productos</option></select></div></div>
+    <div class="cloud-actions"><button class="btn" id="rel-check" type="button">Probar acceso a tablas</button><button class="btn primary" id="rel-import" type="button">↓ Importar tablas</button><button class="btn" id="rel-plan" type="button">Revisar cambios</button><button class="btn" id="rel-publish" type="button">↑ Publicar cambios</button></div>
+    <p id="rel-message" class="cloud-message" role="status" aria-live="polite">Inicia sesión en la sección superior y prueba la conexión con las tablas.</p>
+    <p class="foot">La escritura es <strong>manual y confirmada</strong>, no automática. Solo publica los productos vinculados a Supabase, los nuevos creados después de importar y los insumos/configuraciones modificados. Los demás productos locales se conservan sin subirlos. Ventas, pagos, clientes y lealtad siguen en el almacenamiento local hasta que existan sus tablas. No cierres la página durante una publicación.</p>
+  </div>
+  <div class="note">Mientras no actives la transferencia manual a la nube, los datos se guardan únicamente en este navegador. El respaldo contiene también clientes, ventas y el programa de lealtad: no lo compartas públicamente.</div>
 </section>
 
 <div class="modal-overlay" id="deactivationoverlay" hidden>
@@ -274,7 +298,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.7.0 · Datos locales · Sin sincronización automática con Google Sheets</footer>
+<footer class="foot">SubliGoris Suite · v0.8.0 · Datos locales · Sin sincronización automática con Google Sheets</footer>
 </main>
 <script type="module" src="src/main.js"></script>
 </body>
