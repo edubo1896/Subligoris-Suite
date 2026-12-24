@@ -1,3 +1,37 @@
+# SubliGoris Suite v0.8.0 — Integración inicial con base de datos PostgreSQL
+
+## Nuevo en esta versión
+
+- **Ajustes → Base de datos:** configuración de Supabase, inicio/cierre de sesión, consulta de estado remoto, carga y descarga manual de un respaldo completo.
+- **PostgreSQL con Supabase Auth y Row Level Security (RLS):** una fila JSONB privada por cuenta autenticada, resguardando catálogo, ajustes, ventas y programa de lealtad.
+- **Concurrencia segura:** el servidor actualiza únicamente cuando la revisión coincide, rechazando sobrescrituras de otro dispositivo.
+- **Protección local:** antes de descargar/reemplazar desde la nube, genera un JSON de seguridad del navegador.
+- **Sin secretos en GitHub:** se aceptan solo la clave pública publishable o anon legacy. La contraseña nunca se guarda; la sesión vive en sessionStorage.
+- **Sin sincronización automática por ahora:** las operaciones siguen funcionando localmente. Esta es la primera etapa de una migración gradual, no una base de datos de tablas relacionales para cada entidad.
+
+**Manual de configuración de Supabase y SQL:** [`database/README.md`](database/README.md) y [`database/001_cloud_snapshots.sql`](database/001_cloud_snapshots.sql).
+
+### Arquitectura de la integración
+
+| Capa | Archivos nuevos | Responsabilidad |
+|---|---|---|
+| Domain | `src/domain/cloud-snapshot.js` | Valida el contenido y la versión de un respaldo remoto. |
+| Application | `src/application/cloud-sync-service.js` | Orquesta subida/descarga, protege la revisión y ejecuta copia local preventiva. |
+| Infrastructure | `src/infrastructure/supabase-rest.js` | Supabase Auth y REST/PostgREST, acceso y actualización con control optimista. |
+| Presentation | `src/presentation/cloud-ui.js` | Interfaz de configuración y transferencias en Ajustes. |
+| Database | `database/001_cloud_snapshots.sql` | PostgreSQL/RLS y escritura transaccional por revisión. |
+| Tests | `tests/cloud-sync.test.mjs` | Pruebas de permisos/configuración, flujo, validación y conflictos. |
+
+### Actualización desde v0.7.1
+
+Los datos anteriores siguen intactos: `sg_suite_3d_05`, `sg_suite_costs_05`, `sg_suite_sales_06` y `sg_suite_loyalty_07`. La URL y clave pública se guardan en `sg_suite_cloud_config_08`, y la sesión temporal en `sg_suite_cloud_session_08` de sessionStorage. Los archivos JSON exportados no incluyen tokens ni credenciales.
+
+**Archivos modificados:** `index.html`, `assets/styles.css`, `src/presentation/app.js`, `scripts/build-standalone.mjs`, `package.json`, `README.md`.
+
+**Archivos nuevos:** `src/domain/cloud-snapshot.js`, `src/application/cloud-sync-service.js`, `src/infrastructure/supabase-rest.js`, `src/presentation/cloud-ui.js`, `database/001_cloud_snapshots.sql`, `database/README.md`, `tests/cloud-sync.test.mjs`.
+
+---
+
 # SubliGoris Suite v0.7.1 — Programa de Lealtad
 
 ## Novedades de esta versión
@@ -247,4 +281,30 @@ Se ejecutaron 35 pruebas de Node.js y pruebas de interfaz en Chromium con almace
 - Se retiró el formulario manual de compras del Programa de Lealtad. El catálogo de regalos ahora está dentro del Catálogo 3D; el canje se muestra a todo el ancho.
 - Registrar Venta incorpora **Número de contacto (opcional)**; solo se almacena en el registro y se muestra en detalle y CSV. No existe envío de WhatsApp ni SMS. El estatus inicial se fuerza a **Registrado** y se modifica posteriormente en Detalle de Venta. Los controles Cortesía y Pago recibido están en el Resumen financiero.
 - Los datos continúan guardados en `localStorage`. Exporta un respaldo privado antes de reemplazar la versión. Nunca subas los datos de clientes a GitHub.
-[Uploading README.md…]()
+
+---
+
+## v0.8.1 · Conexión con tablas reales de SubliGoris
+
+**Etapa 2, sin nuevas tablas:** conectamos `Productos`, `Insumos` y `Configuracion` a Supabase por REST utilizando la misma sesión Auth de v0.8.0; `TipoProducto`, `Temporada` y `TipoMercancia` se consultan como catálogos de referencia. No se modifican ventas ni lealtad.
+
+- Interfaz en Ajustes: Probar acceso, Importar tablas (con copia preventiva), Revisar cambios, Publicar cambios (con confirmación y detección de conflictos).
+- Importación aditiva: conserva los productos locales y sus IDs, sin modificar las referencias en ventas previas; la información importada aparece en Catálogo y Cotizador.
+- Publicación explícita de productos vinculados y productos creados después de importar, insumos y ajustes. No se publican artículos previos exclusivos del navegador ni se eliminan registros.
+- Ajusta el esquema de Productos según la ubicación real de la tabla: `catalogo`, `public` o `sistema`.
+- Script de RLS: [`database/002_operational_access.sql`](database/002_operational_access.sql). Manual detallado: [`database/README_OPERACIONAL_081.md`](database/README_OPERACIONAL_081.md).
+- **Persistencia todavía mixta:** la app mantiene su almacenamiento local y la publicación a SQL requiere pulsar «Publicar cambios». El respaldo de snapshots continúa separado. Una futura fase podrá incorporar operaciones CRUD automáticas y tablas para ventas, pagos y sellos.
+
+### Arquitectura
+
+| Capa | Archivo nuevo | Función |
+|---|---|---|
+| Domain | `src/domain/relational-mapper.js` | Conversión de columnas y equivalencias ID sin depender de la red. |
+| Application | `src/application/relational-sync-service.js` | Importación aditiva, plan de cambios y control de conflictos. |
+| Infrastructure | `src/infrastructure/supabase-relational-rest.js` | Acceso PostgREST con sesión Auth y esquemas `catalogo`/`sistema`. |
+| Presentation | `src/presentation/relational-ui.js` | Controles visuales de carga, prueba y publicación. |
+| Database | `database/002_operational_access.sql` | Privilegios mínimos y RLS para un usuario autorizado. |
+| Tests | `tests/relational.test.mjs` | Validación de mapeos, autenticación y cambios. |
+
+**Archivos modificados respecto de v0.8.0:** `index.html`, `assets/styles.css`, `src/presentation/app.js`, `scripts/build-standalone.mjs`, `package.json`, `README.md`.
+[README.md](https://github.com/user-attachments/files/36818141/README.md)
