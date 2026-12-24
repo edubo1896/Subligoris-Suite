@@ -52,12 +52,12 @@ with sync_playwright() as pw:
       return {ok:true,status:200,text:async()=>JSON.stringify(result)};
     };
   }""",remote)
-  page.set_content(Path('/mnt/data/SubliGoris_Suite_v0_8_1_PUBLICA.html').read_text(),wait_until='load')
+  html=Path('/mnt/data/SubliGoris_Suite_v0_8_2_PUBLICA.html').read_text().replace("url: '', //","url: 'https://demo-project.supabase.co', //",1).replace("publishableKey: '', //","publishableKey: 'sb_publishable_mock_123', //",1)
+  page.set_content(html,wait_until='load')
   page.locator('[data-tab="ajustes"]').first.click()
   assert page.locator('#relational-panel').is_visible()
-  page.locator('#cloud-url').fill('https://demo-project.supabase.co')
-  page.locator('#cloud-key').fill('sb_publishable_mock_123')
-  page.locator('#cloud-save-config').click()
+  assert page.locator('#cloud-url').count()==0
+  assert 'demo-project.supabase.co' in page.locator('#cloud-config-status').inner_text()
   page.locator('#cloud-email').fill('owner@example.com')
   page.locator('#cloud-password').fill('mockpassword')
   page.locator('#cloud-login').click()
@@ -87,7 +87,7 @@ with sync_playwright() as pw:
   print('UI OK', 'mobile' if mobile else 'desktop','products',len(data['products']))
   context.close()
  # Standalone builds must have no duplicate top-level identifiers.
- for path in ['/mnt/data/SubliGoris_Suite_v0_8_1_PUBLICA.html','/mnt/data/SubliGoris_Suite_v0_8_1.html']:
+ for path in ['/mnt/data/SubliGoris_Suite_v0_8_2_PUBLICA.html','/mnt/data/SubliGoris_Suite_v0_8_2.html']:
   context=browser.new_context();page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.evaluate("""() => {let store={};for(const name of ['localStorage','sessionStorage']) Object.defineProperty(window,name,{configurable:true,value:{getItem:k=>store[name+':'+k]??null,setItem:(k,v)=>{store[name+':'+k]=String(v)},removeItem:k=>{delete store[name+':'+k]}}});}""")
   page.set_content(Path(path).read_text(),wait_until='load')
