@@ -52,9 +52,12 @@ test('importación hace respaldo antes de aplicar; un fallo no altera los datos'
 });
 test('publicación exige importar, calcula cambios y conserva artículos anteriores no vinculados',async()=>{
  let r=remote();let data=local();const writes=[];
- const repo={productSchema:'catalogo',readAll:async()=>structuredClone(r),
-  update:async(schema,table,id,payload)=>{writes.push({method:'PATCH',schema,table,id,payload});const key={Productos:'products',Insumos:'supplies',Configuracion:'settings'}[table];Object.assign(r[key].find(x=>x.ID===id),payload);return {ID:id,...payload};},
-  create:async(schema,table,payload)=>{const id=99;writes.push({method:'POST',schema,table,id,payload});const key=table==='Productos'?'products':'supplies';r[key].push({ID:id,...payload});return {ID:id,...payload}}
+ const update=async(schema,table,id,payload)=>{writes.push({method:'PATCH',schema,table,id,payload});const key={Productos:'products',Insumos:'supplies',Configuracion:'settings'}[table];Object.assign(r[key].find(x=>x.ID===id),payload);return {ID:id,...payload};};
+ const create=async(schema,table,payload)=>{const id=99;writes.push({method:'POST',schema,table,id,payload});const key=table==='Productos'?'products':'supplies';r[key].push({ID:id,...payload});return {ID:id,...payload}};
+ const repo={readAll:async()=>structuredClone(r),
+  updateProduct:(id,p,b)=>update('marketing','Productos',id,p,b),createProduct:p=>create('marketing','Productos',p),
+  updateSupply:(id,p,b)=>update('bodega','Insumos',id,p,b),createSupply:p=>create('bodega','Insumos',p),
+  updateSetting:(id,p,b)=>update('ajustes','Configuracion',id,p,b)
  };
  const svc=createRelationalSyncService(repo,{getLocal:()=>data,saveSafetyBackup:async()=>{},applyImported:x=>{data={data:x.data,config:x.config}}});
  assert.throws(()=>svc.plan(),/importa/);
@@ -85,4 +88,33 @@ test('REST utiliza Accept-Profile y Content-Profile y no envía clave de servici
  await rep.list('sistema','TipoProducto');assert.equal(calls[1].options.headers['Accept-Profile'],'sistema');
  assert.match(calls[0].url,/rest\/v1\/Productos/);
  assert.equal(calls[0].options.headers.Authorization,'Bearer token');
+});
+
+test('los seis GET usan el esquema individual de config y cada escritura usa su Content-Profile',async()=>{
+ const calls=[];
+ const schemas={productos:'productos_online',insumos:'almacen',tipoProducto:'maestros',tipoMercancia:'maestros',temporada:'campanias',configuracion:'ajustes'};
+ const bodyFor={Productos:remote().products,TipoProducto:remote().types,TipoMercancia:remote().merchandise,Temporada:remote().seasons,Insumos:remote().supplies,Configuracion:remote().settings};
+ const fetchImpl=async(url,options)=>{
+  calls.push({url,options});
+  const table=new URL(url).pathname.split('/').pop();
+  const result=options.method==='GET'?bodyFor[table]:options.method==='POST'?[{ID:29,...JSON.parse(options.body)}]:[{ID:7,...JSON.parse(options.body)}];
+  return {ok:true,text:async()=>JSON.stringify(result)};
+ };
+ const repo=new SupabaseRelationalRepository({url:'https://demo-project.supabase.co',key:'sb_publishable_mock_123'},
+  {schemas,fetchImpl,sessionStore:{getItem:()=>null,setItem:()=>{}}});
+ repo.client.session={user:{id:'u1'},access_token:'jwt',refresh_token:'refresh',expires_at:Date.now()+3600000};
+ await repo.readAll();
+ const expected={Productos:'productos_online',TipoProducto:'maestros',Temporada:'campanias',TipoMercancia:'maestros',Insumos:'almacen',Configuracion:'ajustes'};
+ for(const call of calls){
+   const table=new URL(call.url).pathname.split('/').pop();
+   assert.equal(call.options.headers['Accept-Profile'],expected[table],table);
+ }
+ calls.length=0;
+ await repo.updateProduct(7,{Precio:90},{Precio:80});
+ await repo.createProduct({Descripcion:'Llavero prueba',Precio:100});
+ await repo.updateSupply(5,{CostoPaquete:110},{CostoPaquete:100});
+ await repo.createSupply({Descripcion:'Bolsa prueba',CostoPaquete:10});
+ await repo.updateSetting(1,{Valor:320},{Valor:300});
+ assert.deepEqual(calls.map(x=>x.options.headers['Content-Profile']),['productos_online','productos_online','almacen','almacen','ajustes']);
+ assert.deepEqual(calls.map(x=>x.options.method),['PATCH','POST','PATCH','POST','PATCH']);
 });
