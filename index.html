@@ -10,7 +10,7 @@
 <body>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.8.2</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.8.3</span></div>
     <div class="eyebrow">Administración comercial</div>
     <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones, ventas y lealtad en una misma plataforma.</p>
   </div>
@@ -264,7 +264,7 @@
   </div>
   <div class="panel cloud-panel" id="cloud-panel">
     <div class="panel-head"><div><h3>Base de datos · Supabase PostgreSQL</h3><p class="hint">La conexión se establece desde <code>config.js</code>. En esta pantalla solo se inicia sesión y se administran los respaldos.</p></div><span class="cloud-pill">Configuración por archivo</span></div>
-    <div class="note">Edita <code>config.js</code> en la raíz del proyecto, configura la URL, clave pública y el esquema de Productos, y recarga. No publiques contraseñas ni claves secretas. Se requiere autenticación Supabase Auth y políticas RLS para proteger tus registros.</div>
+    <div class="note">Edita <code>config.js</code> en la raíz del proyecto, configura la URL, clave pública y el esquema correspondiente a cada tabla, y recarga. No publiques contraseñas ni claves secretas. Se requiere autenticación Supabase Auth y políticas RLS para proteger tus registros.</div>
     <p class="hint" id="cloud-config-status">Comprobando configuración…</p>
     <form id="cloud-login-form" class="cloud-login-form"><div class="formgrid">
       <div class="field"><label for="cloud-email">Correo del usuario</label><input id="cloud-email" type="email" autocomplete="username" placeholder="tu-correo@ejemplo.com" required></div>
@@ -275,9 +275,10 @@
     <p class="foot">El respaldo remoto pertenece a la cuenta autenticada y está protegido con Row Level Security (RLS). Esta etapa no permite colaboración entre usuarios ni resolución automática de conflictos.</p>
   </div>
   <div class="panel relational-panel" id="relational-panel">
-    <div class="panel-head"><div><h3>Tablas operativas · Supabase (v0.8.2)</h3><p class="hint">Conexión real con Productos, Insumos y Configuración. Utiliza el mismo inicio de sesión de arriba. Las tablas TipoProducto, Temporada y TipoMercancia se consultan como catálogos de referencia.</p></div><span class="cloud-pill">Relacional</span></div>
-    <div class="note">En <strong>Supabase → Data API → Exposed schemas</strong> habilita <code>catalogo</code> y <code>sistema</code>; aplica políticas RLS limitadas a tu usuario. Consulta <code>database/002_operational_access.sql</code>. Primero importa y después publica los cambios revisados. Los registros existentes NO se sustituyen masivamente.</div>
-    <p class="hint">Esquema configurado para Productos: <strong id="rel-products-schema">—</strong> (definido en <code>config.js</code>).</p>
+    <div class="panel-head"><div><h3>Tablas operativas · Supabase (v0.8.3)</h3><p class="hint">Conexión real con Productos, Insumos y Configuración. Utiliza el mismo inicio de sesión de arriba. Las tablas TipoProducto, Temporada y TipoMercancia se consultan como catálogos de referencia.</p></div><span class="cloud-pill">Relacional</span></div>
+    <div class="note">En <strong>Supabase → Data API → Exposed schemas</strong> habilita los esquemas indicados en <code>config.js</code>; aplica permisos y políticas RLS limitadas a tu usuario. Consulta <code>database/002_operational_access.sql</code>. Primero importa y después publica los cambios revisados. Los registros existentes NO se sustituyen masivamente.</div>
+    <p class="hint">Esquema de Productos: <strong id="rel-products-schema">—</strong> (definido en <code>config.js</code>).</p>
+    <p class="hint" id="rel-schemas-summary">Esquemas por tabla: —</p>
     <div class="cloud-actions"><button class="btn" id="rel-check" type="button">Probar acceso a tablas</button><button class="btn primary" id="rel-import" type="button">↓ Importar tablas</button><button class="btn" id="rel-plan" type="button">Revisar cambios</button><button class="btn" id="rel-publish" type="button">↑ Publicar cambios</button></div>
     <p id="rel-message" class="cloud-message" role="status" aria-live="polite">Inicia sesión en la sección superior y prueba la conexión con las tablas.</p>
     <p class="foot">La escritura es <strong>manual y confirmada</strong>, no automática. Solo publica los productos vinculados a Supabase, los nuevos creados después de importar y los insumos/configuraciones modificados. Los demás productos locales se conservan sin subirlos. Ventas, pagos, clientes y lealtad siguen en el almacenamiento local hasta que existan sus tablas. No cierres la página durante una publicación.</p>
@@ -294,7 +295,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.8.2 · Datos locales · Sin sincronización automática con Google Sheets</footer>
+<footer class="foot">SubliGoris Suite · v0.8.3 · Datos locales · Sin sincronización automática con Google Sheets</footer>
 </main>
 <script src="config.js"></script>
 <script type="module" src="src/main.js"></script>
