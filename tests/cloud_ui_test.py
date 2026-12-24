@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 
-HTML = Path('/mnt/data/SubliGoris_Suite_v0_8_2_PUBLICA.html').read_text().replace("url: '', //","url: 'https://demo-project.supabase.co', //",1).replace("publishableKey: '', //","publishableKey: 'sb_publishable_test-demo', //",1)
+HTML = Path('/mnt/data/SubliGoris_Suite_v0_8_3_PUBLICA.html').read_text().replace("url: '', //","url: 'https://demo-project.supabase.co', //",1).replace("publishableKey: '', //","publishableKey: 'sb_publishable_test-demo', //",1)
 JS_SETUP = r'''
 window.__mocks = { local:new Map(),session:new Map(),remote:null };
 function storage(map){return {getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};}
