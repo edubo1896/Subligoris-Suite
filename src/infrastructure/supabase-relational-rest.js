@@ -1,12 +1,10 @@
 // Infraestructura REST para las tablas YA existentes del usuario.
 // No incorpora credenciales secretas ni crea tablas en la aplicación.
-import {CLOUD_CONFIG_KEY,SupabaseSnapshotRepository,validateCloudConnection} from './supabase-rest.js';
+import {SupabaseSnapshotRepository} from './supabase-rest.js';
+import {getConfiguredConnection} from './connection-config.js';
 export const PRODUCT_SCHEMAS=['catalogo','public','sistema'];
-export const RELATIONAL_SCHEMA_KEY='sg_suite_relational_products_schema_081';
-export function getRelationalConnection(store=globalThis.localStorage){
-  const raw=JSON.parse(store.getItem(CLOUD_CONFIG_KEY)||'null');
-  if(!raw)throw new Error('Guarda primero la URL y la clave pública en Ajustes → Base de datos.');
-  return validateCloudConnection(raw);
+export function getRelationalConnection(){
+  return getConfiguredConnection();
 }
 export class SupabaseRelationalRepository {
   constructor(config,{fetchImpl,sessionStore,productSchema='catalogo'}={}){
