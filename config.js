@@ -1,12 +1,19 @@
-/* SubliGoris Suite v0.8.2 · Configuración de conexión (edita este archivo).
- * PUBLICABLE en GitHub Pages SOLO con la clave sb_publishable_ o anon.
- * Nunca escribas contraseñas, sb_secret_ ni service_role aquí.
- * La seguridad de datos depende de Supabase Auth + RLS.
+/* SubliGoris Suite v0.8.3 · conexión mediante archivo para GitHub Pages.
+ * Sólo admite claves PÚBLICAS (sb_publishable_ o anon). Nunca uses aquí
+ * service_role, sb_secret_, contraseñas ni cadenas privadas PostgreSQL.
+ * Los esquemas deben estar expuestos en Supabase Data API y protegidos con RLS.
  */
 window.SUBLIGORIS_CONFIG = Object.freeze({
   supabase: Object.freeze({
-    url: '', // Ejemplo: 'https://tu-proyecto.supabase.co'
-    publishableKey: '', // Clave 'sb_publishable_...' o anon (NO secreta)
-    productsSchema: 'catalogo' // 'catalogo', 'public' o 'sistema'
+    url: 'https://gruypwmbvnzachgbaflr.supabase.co', // Ejemplo: 'https://tu-proyecto.supabase.co'
+    publishableKey: 'sb_publishable_TnEEN1Qr5samTdMgjTLj0A__xpIpbK_', // Clave pública, no secreta
+    schemas: Object.freeze({
+      productos: 'catalogo',
+      insumos: 'catalogo',
+      tipoProducto: 'sistema',
+      tipoMercancia: 'sistema',
+      temporada: 'sistema',
+      configuracion: 'sistema'
+    })
   })
 });
