@@ -1,6 +1,5 @@
 // Infraestructura: autenticación y PostgreSQL a través del REST API de Supabase.
 // En el navegador SOLO se utiliza la clave pública; jamás una secret/service_role.
-export const CLOUD_CONFIG_KEY='sg_suite_cloud_config_08';
 export const CLOUD_SESSION_KEY='sg_suite_cloud_session_08';
 export function validateCloudConnection(raw){
   const url=String(raw?.url||'').trim().replace(/\/+$/,'');
