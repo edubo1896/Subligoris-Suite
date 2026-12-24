@@ -1,4 +1,5 @@
-import {getRelationalConnection,RELATIONAL_SCHEMA_KEY,SupabaseRelationalRepository} from '../infrastructure/supabase-relational-rest.js';
+import {getRelationalConnection,SupabaseRelationalRepository} from '../infrastructure/supabase-relational-rest.js';
+import {getConfiguredProductsSchema} from '../infrastructure/connection-config.js';
 import {createRelationalSyncService} from '../application/relational-sync-service.js';
 
 // Presentación exclusiva: no contiene reglas financieras ni SQL.
@@ -8,10 +9,10 @@ export function initRelationalUI({getLocal,applyImported,saveSafetyBackup,saveCa
   let busy=false,service=null,connectedKey='';
   const say=message=>{el('rel-message').textContent=message;};
   const update=()=>{ids.forEach(id=>{el(id).disabled=busy;});};
-  try{el('rel-products-schema').value=localStorage.getItem(RELATIONAL_SCHEMA_KEY)||'catalogo';}catch{}
+  try{el('rel-products-schema').textContent=getConfiguredProductsSchema();}catch{el('rel-products-schema').textContent='Sin configurar';}
   const currentService=()=>{
     const config=getRelationalConnection();
-    const productSchema=el('rel-products-schema').value;
+    const productSchema=getConfiguredProductsSchema();
     const key=`${config.url}|${config.key}|${productSchema}`;
     if(!service||key!==connectedKey){
       const repository=new SupabaseRelationalRepository(config,{productSchema});
@@ -21,11 +22,6 @@ export function initRelationalUI({getLocal,applyImported,saveSafetyBackup,saveCa
     }
     return service;
   };
-  el('rel-products-schema').addEventListener('change',()=>{
-    connectedKey='';service=null;
-    localStorage.setItem(RELATIONAL_SCHEMA_KEY,el('rel-products-schema').value);
-    say('Cambiaste el esquema de Productos. Comprueba las tablas y vuelve a importarlas antes de publicar.');
-  });
   async function action(callback){
     busy=true;update();
     try{await callback();}catch(error){say(`No se completó la operación: ${error.message}`);}finally{busy=false;update();}
