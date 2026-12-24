@@ -4,9 +4,9 @@ from playwright.sync_api import sync_playwright
 import json
 
 ROOT = Path('/mnt/data')
-html = (ROOT / 'SubliGoris_Suite_v0_8_2_PUBLICA.html').read_text(encoding='utf-8')
+html = (ROOT / 'SubliGoris_Suite_v0_8_3_PUBLICA.html').read_text(encoding='utf-8')
 assert "url: '', //" in html and "publishableKey: '', //" in html
-configured = html.replace("url: '', //", "url: 'https://test-project.supabase.co', //", 1).replace("publishableKey: '', //", "publishableKey: 'sb_publishable_mock_123', //", 1).replace("productsSchema: 'catalogo'", "productsSchema: 'sistema'", 1)
+configured = html.replace("url: '', //", "url: 'https://test-project.supabase.co', //", 1).replace("publishableKey: '', //", "publishableKey: 'sb_publishable_mock_123', //", 1).replace("productos: 'catalogo'", "productos: 'sistema'", 1)
 
 def setup(page):
     page.evaluate("""() => {let store={};for(const name of ['localStorage','sessionStorage']) Object.defineProperty(window,name,{configurable:true,value:{getItem:k=>store[name+':'+k]??null,setItem:(k,v)=>{store[name+':'+k]=String(v)},removeItem:k=>{delete store[name+':'+k]}}}); localStorage.setItem('sg_suite_cloud_config_08',JSON.stringify({url:'https://old.supabase.co',key:'sb_publishable_old_key'})); }""")
@@ -49,6 +49,8 @@ with sync_playwright() as pw:
         page.locator('[data-tab="ajustes"]').first.click()
         assert 'test-project.supabase.co' in page.locator('#cloud-config-status').inner_text()
         assert page.locator('#rel-products-schema').inner_text()=='sistema'
+        assert 'Insumos: catalogo' in page.locator('#rel-schemas-summary').inner_text()
+        assert 'Configuración: sistema' in page.locator('#rel-schemas-summary').inner_text()
         assert page.locator('#cloud-login').is_enabled()
         page.locator('#cloud-email').fill('admin@ejemplo.com')
         page.locator('#cloud-password').fill('123456789')
