@@ -25,6 +25,7 @@ const ordered=[
  'src/application/quote-service.js',
  'src/application/configuration-service.js',
  'src/infrastructure/supabase-rest.js',
+ 'src/infrastructure/connection-config.js',
  'src/application/cloud-sync-service.js',
  'src/infrastructure/supabase-relational-rest.js',
  'src/application/relational-sync-service.js',
@@ -48,11 +49,13 @@ for(const file of ordered){
 }
 const styles=await load('assets/styles.css');
 const page=await load('index.html');
-const script=parts.join('\n\n').replace(/<\/script/gi,'<\\/script');
+const externalConfig=await load('config.js');
+const script=(externalConfig+'\n\n'+parts.join('\n\n')).replace(/<\/script/gi,'<\\/script');
 const combined=page
   .replace('<link rel="stylesheet" href="assets/styles.css">',`<style>\n${styles}\n</style>`)
+  .replace('<script src="config.js"></script>','')
   .replace('<script type="module" src="src/main.js"></script>',`<script>\n${script}\n</script>`);
 if(combined.includes('src/main.js')||combined.includes('href="assets/styles.css"'))throw new Error('Faltan recursos por incrustar');
-const output=path.resolve(root,'..','SubliGoris_Suite_v0_8_1_PUBLICA.html');
+const output=path.resolve(root,'..','SubliGoris_Suite_v0_8_2_PUBLICA.html');
 await writeFile(output,combined,'utf8');
 console.log(`HTML único generado: ${output} (${Buffer.byteLength(combined)} bytes)`);
