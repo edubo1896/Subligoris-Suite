@@ -345,4 +345,13 @@ Se ejecutaron 35 pruebas de Node.js y pruebas de interfaz en Chromium con almace
 - Las claves públicas, tokens de sesión y contraseñas se omiten de los diagnósticos.
 - Un error `NETWORK` sucede antes de recibir respuesta HTTP. Un error `HTTP 400 invalid_credentials` significa que Supabase sí respondió y rechazó el acceso.
 - No se modificó la configuración por archivo, ni la estructura de tablas, ni las reglas de negocio.
-[Uploading README.md…]()
+
+
+## v0.8.5 — Corrección del inicio de sesión con Supabase en el navegador
+
+- **Causa corregida:** en `src/infrastructure/supabase-rest.js` se almacenaba la función nativa `fetch` como propiedad de una clase y se llamaba mediante `this.fetchImpl(...)`. En Chromium, `window.fetch` requiere el contexto global de `Window` y la llamada arrojaba `TypeError: Failed to execute 'fetch' on 'Window': Illegal invocation` antes de enviar la solicitud a Supabase.
+- **Solución:** se vincula la función inyectada a `globalThis` al construir el repositorio. No cambia las credenciales, los endpoints ni las políticas RLS, y aplica tanto a autenticación y respaldos como al acceso relacional que comparte el repositorio.
+- **Diagnóstico:** sigue disponible «Ver detalle técnico del error» para identificar posibles errores posteriores (por ejemplo, correo sin confirmar o credenciales inválidas).
+- **Pruebas:** se añadió una regresión que simula un `fetch` que exige el contexto global.
+- **Seguridad:** los archivos públicos conservan semillas vacías y `config.js` sin credenciales; al actualizar en GitHub Pages conserva los valores públicos de conexión de tu `config.js` existente. Nunca coloques claves secretas o contraseñas en el repositorio.
+[README.md](https://github.com/user-attachments/files/36942242/README.md)
