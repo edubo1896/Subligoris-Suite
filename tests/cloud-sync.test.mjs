@@ -120,3 +120,21 @@ test('Respuesta HTML inesperada: reporta el HTTP sin mostrar la respuesta comple
     return true;
   });
 });
+
+
+test('REST: conserva contexto global para fetch nativo del navegador (evita Illegal invocation)',async()=>{
+  const events=[];
+  async function browserLikeFetch(url,opts){
+    if(this!==globalThis)throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+    events.push({url,opts});
+    if(url.includes('/auth/v1/token'))return mockResponse({access_token:'jwt-ok',refresh_token:'refresh-ok',expires_in:3600,user:{id:'123',email:'demo@ejemplo.com'}});
+    return mockResponse([],200);
+  }
+  const repo=new SupabaseSnapshotRepository(config,{fetchImpl:browserLikeFetch,sessionStore:memoryStore()});
+  await repo.login('demo@ejemplo.com','clave');
+  await repo.getSnapshot();
+  assert.equal(events.length,2);
+  assert.ok(repo.authenticated);
+  assert.equal(events[0].opts.method,'POST');
+  assert.equal(events[1].opts.headers.Authorization,'Bearer jwt-ok');
+});
