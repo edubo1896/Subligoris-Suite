@@ -221,3 +221,9 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 .relational-panel .cloud-actions{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}
 .relational-panel .cloud-actions .btn{min-height:40px}
 @media(max-width:620px){.relational-panel .cloud-actions .btn{flex:1 1 100%;width:100%}}
+
+/* v0.8.4 · Diagnóstico desplegable de errores de conexión (sin secretos). */
+.cloud-error-details{margin:10px 0 18px;border:1px solid #cbdbe7;border-radius:12px;background:#f7fafc;padding:12px 14px;color:#293e50}
+.cloud-error-details summary{font-weight:750;cursor:pointer;user-select:none}
+.cloud-error-details pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:12px 0;font-size:12px}
+.cloud-error-details .hint{margin:6px 0 0}
