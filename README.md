@@ -354,4 +354,4 @@ Se ejecutaron 35 pruebas de Node.js y pruebas de interfaz en Chromium con almace
 - **Diagnóstico:** sigue disponible «Ver detalle técnico del error» para identificar posibles errores posteriores (por ejemplo, correo sin confirmar o credenciales inválidas).
 - **Pruebas:** se añadió una regresión que simula un `fetch` que exige el contexto global.
 - **Seguridad:** los archivos públicos conservan semillas vacías y `config.js` sin credenciales; al actualizar en GitHub Pages conserva los valores públicos de conexión de tu `config.js` existente. Nunca coloques claves secretas o contraseñas en el repositorio.
-[README.md](https://github.com/user-attachments/files/36942242/README.md)
+[Uploading README.md…]()
