@@ -7,7 +7,22 @@ export function initCloudUI({getLocalBackup,applyRemoteBackup,saveSafetyBackup,t
   const el=id=>document.getElementById(id);
   let service=null;
   const buttons=['cloud-login','cloud-upload','cloud-download','cloud-check','cloud-logout'];
-  const setMessage=text=>{el('cloud-message').textContent=text;};
+  const clearDetail=()=>{el('cloud-error-details').hidden=true;el('cloud-error-details').open=false;el('cloud-error-text').textContent='';};
+  const setMessage=text=>{el('cloud-message').textContent=text;clearDetail();};
+  const showDetail=error=>{
+    const details=error?.diagnostic;
+    const lines=details?[
+      `Categoría: ${details.category||'No identificada'}`,
+      `Operación: ${details.method||'—'} ${details.endpoint||'—'}`,
+      ...(details.httpStatus?[`HTTP: ${details.httpStatus}`]:[]),
+      ...(details.errorCode?[`Código de Supabase: ${details.errorCode}`]:[]),
+      ...(details.serverMessage?[`Respuesta de Supabase: ${details.serverMessage}`]:[]),
+      ...(details.browserError?[`Error del navegador: ${details.browserError}`]:[]),
+      `Qué revisar: ${details.recommendation||'Consulta la consola del navegador.'}`
+    ]:[`Error: ${error?.name||'Error'} — ${error?.message||'Sin detalle'}`];
+    el('cloud-error-text').textContent=lines.join('\n');
+    el('cloud-error-details').hidden=false;
+  };
   const busy=state=>buttons.forEach(id=>{el(id).disabled=state;});
   const update=()=>{
     const signed=Boolean(service?.authenticated);
@@ -31,7 +46,7 @@ export function initCloudUI({getLocalBackup,applyRemoteBackup,saveSafetyBackup,t
   async function run(action){
     busy(true);
     try{await action();}
-    catch(error){setMessage(error.message);}
+    catch(error){setMessage(error.message);showDetail(error);}
     finally{busy(false);update();}
   }
   el('cloud-login-form').addEventListener('submit',e=>{e.preventDefault();run(async()=>{
