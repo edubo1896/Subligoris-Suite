@@ -335,4 +335,14 @@ Se ejecutaron 35 pruebas de Node.js y pruebas de interfaz en Chromium con almace
 **Archivos nuevos:** `CONFIGURACION_SUPABASE_v0_8_3.md`.
 
 **Archivos modificados:** `config.js`, `index.html`, `src/infrastructure/connection-config.js`, `src/infrastructure/supabase-relational-rest.js`, `src/application/relational-sync-service.js`, `src/presentation/relational-ui.js`, `src/presentation/cloud-ui.js`, `scripts/build-standalone.mjs`, `package.json`, `README.md`, `CONFIGURACION_SUPABASE_v0_8_2.md`, `tests/connection-config.test.mjs`, `tests/relational.test.mjs`, `tests/connection_ui_test.py`, `tests/relational_ui_test.py`, `tests/cloud_ui_test.py`, `database/README_OPERACIONAL_081.md`.
-[README.md](https://github.com/user-attachments/files/36820747/README.md)
+
+
+## v0.8.4 — Diagnóstico de errores Supabase Auth
+
+- En **Ajustes → Base de datos**, los errores muestran un enlace **Ver detalle técnico del error**.
+- Las fallas de `fetch` incluyen categoría `NETWORK`, método/ruta y mensaje nativo del navegador (por ejemplo `TypeError: Failed to fetch`); no se inventa una causa concreta de DNS/CORS/certificado cuando el navegador no la proporciona.
+- Los errores HTTP muestran código de estado, `error_code` y mensaje de Supabase cuando estén disponibles.
+- Las claves públicas, tokens de sesión y contraseñas se omiten de los diagnósticos.
+- Un error `NETWORK` sucede antes de recibir respuesta HTTP. Un error `HTTP 400 invalid_credentials` significa que Supabase sí respondió y rechazó el acceso.
+- No se modificó la configuración por archivo, ni la estructura de tablas, ni las reglas de negocio.
+[Uploading README.md…]()
