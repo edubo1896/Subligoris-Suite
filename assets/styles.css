@@ -227,3 +227,14 @@ main{max-width:1150px;margin:auto;padding:18px 16px 90px}.nav,.subnav{display:fl
 .cloud-error-details summary{font-weight:750;cursor:pointer;user-select:none}
 .cloud-error-details pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:12px 0;font-size:12px}
 .cloud-error-details .hint{margin:6px 0 0}
+
+/* Inicio de sesión previo a la aplicación: no renderizar catálogos locales antes de autenticar. */
+body:not([data-auth="ready"]) > .app-header,body:not([data-auth="ready"]) > main{display:none!important}
+body[data-auth="ready"] > .auth-screen{display:none!important}
+.auth-screen{min-height:100dvh;display:grid;place-items:center;padding:24px;background:linear-gradient(150deg,#101c29,#204d55);}
+.auth-card{background:white;width:min(100%,460px);padding:clamp(24px,5vw,42px);border-radius:22px;box-shadow:0 22px 80px #00152166}
+.auth-brand{font-weight:900;letter-spacing:.12em;color:#117977;font-size:13px;margin-bottom:28px}
+.auth-card h1{font-size:30px;margin:0 0 8px;color:#172e3b}.auth-card p{line-height:1.55;color:#52646b}
+.auth-form{display:grid;gap:17px;margin:22px 0}.auth-form .btn{width:100%;min-height:48px}
+.auth-screen .cloud-error-details pre{font-size:11px}.auth-header-user{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;margin-left:16px}.auth-header-user #auth-user{font-size:12px;opacity:.88}
+@media (max-width:560px){.auth-header-user{display:flex;margin:12px 0}.auth-card{padding:22px}}
