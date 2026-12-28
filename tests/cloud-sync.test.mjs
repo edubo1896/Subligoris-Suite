@@ -85,3 +85,38 @@ test('Detecta conflicto de revisión de PostgreSQL y no lo oculta',async()=>{
   const repo=new SupabaseSnapshotRepository(config,{fetchImpl,sessionStore:memoryStore()});await repo.login('a@b.com','clave');
   await assert.rejects(()=>repo.saveSnapshot(packCloudSnapshot(sampleBackup()),5),/CONFLICTO_REVISION/);
 });
+
+test('Diagnóstico de fallo de fetch: conserva causa técnica y oculta credenciales',async()=>{
+  const repo=new SupabaseSnapshotRepository(config,{fetchImpl:async()=>{throw new TypeError('Failed to fetch')},sessionStore:memoryStore()});
+  await assert.rejects(()=>repo.login('test@ejemplo.com','clave-no-mostrar'),error=>{
+    assert.equal(error.diagnostic?.category,'NETWORK');
+    assert.equal(error.diagnostic?.method,'POST');
+    assert.equal(error.diagnostic?.endpoint,'/auth/v1/token');
+    assert.match(error.diagnostic?.browserError,/TypeError: Failed to fetch/);
+    assert.doesNotMatch(JSON.stringify(error.diagnostic),/clave-no-mostrar/);
+    assert.doesNotMatch(JSON.stringify(error.diagnostic),/sb_publishable_demo123/);
+    return true;
+  });
+});
+
+test('Diagnóstico de error HTTP Auth: muestra estado, código y respuesta',async()=>{
+  const repo=new SupabaseSnapshotRepository(config,{fetchImpl:async()=>mockResponse({code:'invalid_credentials',error_code:'invalid_credentials',message:'Invalid login credentials'},400),sessionStore:memoryStore()});
+  await assert.rejects(()=>repo.login('test@ejemplo.com','clave-no-mostrar'),error=>{
+    assert.equal(error.diagnostic?.category,'HTTP');
+    assert.equal(error.diagnostic?.httpStatus,400);
+    assert.equal(error.diagnostic?.errorCode,'invalid_credentials');
+    assert.match(error.message,/HTTP 400/);
+    assert.doesNotMatch(JSON.stringify(error.diagnostic),/clave-no-mostrar/);
+    return true;
+  });
+});
+
+test('Respuesta HTML inesperada: reporta el HTTP sin mostrar la respuesta completa',async()=>{
+  const repo=new SupabaseSnapshotRepository(config,{fetchImpl:async()=>({ok:false,status:502,text:async()=>'<html>502 Bad Gateway</html>'}),sessionStore:memoryStore()});
+  await assert.rejects(()=>repo.login('test@ejemplo.com','clave-no-mostrar'),error=>{
+    assert.equal(error.diagnostic?.category,'UNREADABLE_RESPONSE');
+    assert.equal(error.diagnostic?.httpStatus,502);
+    assert.doesNotMatch(JSON.stringify(error.diagnostic),/<html>/);
+    return true;
+  });
+});
