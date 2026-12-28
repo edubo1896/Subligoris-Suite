@@ -1,6 +1,22 @@
 // Infraestructura: autenticación y PostgreSQL a través del REST API de Supabase.
 // En el navegador SOLO se utiliza la clave pública; jamás una secret/service_role.
 export const CLOUD_SESSION_KEY='sg_suite_cloud_session_08';
+
+// Diagnósticos seguros: nunca incluir contraseñas, tokens o claves en la interfaz.
+function safeDiagnostic(value,key=''){
+  let result=String(value??'Sin detalle proporcionado por el navegador.');
+  if(key)result=result.split(key).join('[CLAVE OCULTA]');
+  return result.replace(/sb_(?:secret|publishable)_[A-Za-z0-9_-]+/gi,'[CLAVE OCULTA]')
+    .replace(/\beyJ[A-Za-z0-9_.-]{24,}\b/g,'[TOKEN OCULTO]')
+    .replace(/Bearer\s+\S+/gi,'Bearer [TOKEN OCULTO]').slice(0,320);
+}
+function cloudFailure(message,diagnostic){
+  const error=new Error(message);
+  error.diagnostic=Object.freeze(diagnostic);
+  return error;
+}
+function diagnosticEndpoint(path){return String(path).split('?')[0];}
+
 export function validateCloudConnection(raw){
   const url=String(raw?.url||'').trim().replace(/\/+$/,'');
   const key=String(raw?.key||'').trim();
@@ -36,15 +52,41 @@ export class SupabaseSnapshotRepository{
   }
   async request(path,{method='GET',body,authorized=false,headers={}}={}){
     const token=authorized?await this.accessToken():null;
+    const endpoint=diagnosticEndpoint(path);
     let response;
-    try{response=await this.fetchImpl(this.config.url+path,{method,headers:{apikey:this.config.key,'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{}) ,...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});}
-    catch{throw new Error('No se pudo conectar a Supabase. Revisa internet y la URL del proyecto.');}
+    try{
+      response=await this.fetchImpl(this.config.url+path,{method,headers:{apikey:this.config.key,'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{}) ,...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
+    }catch(cause){
+      const browserError=safeDiagnostic(`${cause?.name||'Error'}: ${cause?.message||'No se recibió respuesta.'}`,this.config.key);
+      throw cloudFailure('No se obtuvo respuesta de Supabase. Abre «Ver detalle técnico» para identificar el fallo de red.',{
+        category:'NETWORK',method,endpoint,browserError,
+        recommendation:'Verifica la URL en config.js y abre la pestaña Red/Network de las herramientas de desarrollo. Revisa DNS, CORS, certificado HTTPS, bloqueadores y estado del proyecto. La solicitud no recibió respuesta HTTP.'
+      });
+    }
     let payload=null;
-    try{const text=await response.text();payload=text?JSON.parse(text):null;}catch{throw new Error('Supabase devolvió una respuesta ilegible.');}
+    try{
+      const raw=await response.text();
+      payload=raw?JSON.parse(raw):null;
+    }catch(cause){
+      throw cloudFailure(`Supabase respondió HTTP ${response.status}, pero la respuesta no es JSON válido.`,{
+        category:'UNREADABLE_RESPONSE',method,endpoint,httpStatus:response.status,
+        browserError:`${cause?.name||'Error'}: respuesta JSON inválida (el contenido no se muestra por seguridad).`,
+        recommendation:'Revisa la solicitud en Red/Network. Una respuesta HTML puede indicar una página de error, proxy o incidencia del servidor.'
+      });
+    }
     if(!response.ok){
-      const detail=String(payload?.message||payload?.msg||payload?.error_description||payload?.error||'').slice(0,250);
+      const detail=safeDiagnostic(payload?.message||payload?.msg||payload?.error_description||payload?.error||'Operación rechazada.',this.config.key);
+      const code=safeDiagnostic(payload?.error_code||payload?.code||'',this.config.key);
       if(detail.includes('CONFLICTO_REVISION'))throw new Error('CONFLICTO_REVISION: alguien cambió los datos en la nube. Descarga la versión actual y revisa las diferencias antes de subir.');
-      throw new Error(`Supabase (${response.status}): ${detail||'Operación rechazada.'}`);
+      let recommendation='Consulta la sección Authentication → Logs de Supabase y la solicitud en Red/Network.';
+      if(response.status===400&&(code==='invalid_credentials'||/invalid login credentials/i.test(detail)))recommendation='Comprueba que el usuario exista en Authentication → Users, que la contraseña corresponda a Auth y que la cuenta esté habilitada.';
+      else if(code==='email_not_confirmed'||/email not confirmed/i.test(detail))recommendation='Confirma el correo del usuario en Supabase Auth antes de iniciar sesión.';
+      else if(response.status===401||response.status===403)recommendation='Revisa la clave pública en config.js, los permisos y la autenticación; nunca utilices una clave secreta en el navegador.';
+      else if(response.status===404)recommendation='Revisa la URL del proyecto, el endpoint y el estado de Supabase.';
+      else if(response.status>=500)recommendation='La respuesta indica un fallo del servidor. Revisa Supabase Status y los registros de Auth del proyecto.';
+      throw cloudFailure(`Supabase respondió HTTP ${response.status}: ${detail}${code?` (código: ${code})`:''}`,{
+        category:'HTTP',method,endpoint,httpStatus:response.status,errorCode:code||'No proporcionado',serverMessage:detail,recommendation
+      });
     }
     return payload;
   }
