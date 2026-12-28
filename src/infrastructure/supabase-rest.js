@@ -35,7 +35,10 @@ export function validateCloudConnection(raw){
 export class SupabaseSnapshotRepository{
   constructor(config,{fetchImpl=fetch,sessionStore=globalThis.sessionStorage}={}){
     this.config=validateCloudConnection(config);
-    this.fetchImpl=fetchImpl;
+    // window.fetch requiere el contexto de Window; llamarlo como método de esta clase
+    // provocaba TypeError: Failed to execute fetch on Window: Illegal invocation.
+    // El bind también respeta las funciones simuladas que inyectan las pruebas.
+    this.fetchImpl=fetchImpl.bind(globalThis);
     this.sessionStore=sessionStore;
     this.session=null;
     try{const saved=JSON.parse(this.sessionStore?.getItem(CLOUD_SESSION_KEY)||'null');if(saved?.url===this.config.url&&saved?.key===this.config.key&&saved?.user?.id&&saved?.refresh_token)this.session=saved;}catch{}
