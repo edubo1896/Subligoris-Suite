@@ -29,6 +29,7 @@ const ordered=[
  'src/application/cloud-sync-service.js',
  'src/infrastructure/supabase-relational-rest.js',
  'src/application/relational-sync-service.js',
+ 'src/application/live-catalog-service.js',
  'src/infrastructure/local-storage.js',
  'src/infrastructure/sales-storage.js',
  'src/infrastructure/loyalty-storage.js',
@@ -36,6 +37,7 @@ const ordered=[
  'src/presentation/sales-ui.js',
  'src/presentation/loyalty-ui.js',
  'src/presentation/cloud-ui.js',
+ 'src/presentation/auth-ui.js',
  'src/presentation/relational-ui.js',
  'src/presentation/app.js'
 ];
@@ -56,6 +58,6 @@ const combined=page
   .replace('<script src="config.js"></script>','')
   .replace('<script type="module" src="src/main.js"></script>',`<script>\n${script}\n</script>`);
 if(combined.includes('src/main.js')||combined.includes('href="assets/styles.css"'))throw new Error('Faltan recursos por incrustar');
-const output=path.resolve(root,'..','SubliGoris_Suite_v0_8_5_PUBLICA.html');
+const output=path.resolve(root,'..','SubliGoris_Suite_v0_8_6_PUBLICA.html');
 await writeFile(output,combined,'utf8');
 console.log(`HTML único generado: ${output} (${Buffer.byteLength(combined)} bytes)`);
