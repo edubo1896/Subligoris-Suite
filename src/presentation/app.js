@@ -1,19 +1,20 @@
 import {QUOTE_MERCHANDISE_ID} from '../data/defaults.js';
 import {supplyCatalog,createCustomSupply} from '../domain/supply-catalog.js';
 import {merchandiseAssociationCount,assertMerchandiseCanDeactivate} from '../domain/merchandise.js';
-import {upsertMerchandise,deactivateMerchandise,reactivateMerchandise} from '../application/merchandise-service.js';
+import {upsertMerchandise} from '../application/merchandise-service.js';
 import {quoteExtraLines,saveQuotedProduct} from '../application/quote-service.js';
 import {NUMERIC_CONFIG_KEYS,normalizeConfiguration,buildConfiguration} from '../application/configuration-service.js';
 import {supplyUnitCost,parseSupplyEntry} from '../domain/supplies.js';
 import {initTooltips} from './tooltips.js';
 import {normalizeName} from '../domain/text.js';
 import {normalizeData,productSeasonId,typeAssociationCount,assertTypeCanDeactivate,assertPrice} from '../domain/catalog.js';
-import {saveProduct,upsertMaster,deactivate,reactivate,setSeasonForProducts} from '../application/catalog-service.js';
+import {saveProduct,upsertMaster} from '../application/catalog-service.js';
 import {calculateQuote,selectQuoteOffer} from '../domain/quote.js';
 import {loadCatalog,persistCatalog,loadConfig,persistConfig} from '../infrastructure/local-storage.js';
-import {initSalesUI,getSalesBackup,restoreSalesBackup} from './sales-ui.js';
+import {initSalesUI,getSalesBackup,restoreSalesBackup,refreshSalesUI} from './sales-ui.js';
 import {initCloudUI} from './cloud-ui.js';
-import {initRelationalUI} from './relational-ui.js';
+import {initAuthUI} from './auth-ui.js';
+import {createLiveCatalogService} from '../application/live-catalog-service.js';
 import {normalizeLoyalty} from '../domain/loyalty.js';
 import {initLoyaltyUI,getLoyaltyBackup,restoreLoyaltyBackup,syncLoyaltySales,refreshLoyaltyUI} from './loyalty-ui.js';
 
@@ -27,19 +28,33 @@ let config=loadConfig(data.merchandise);
 let editingProduct=null, editingType=null, editingSeason=null, editingMerchandise=null, pendingDeactivation=null, currentMaster='types';
 let selectedIds=new Set(), filteredIds=[];
 let toastTimer;
+let liveService=null;
+function online(){if(!liveService)throw new Error('Debes iniciar sesión y cargar los catálogos desde Supabase.');return liveService;}
+function applyLive(result){
+  data=result.data;config=result.config;
+  editingProduct=null;selectedIds.clear();
+  resetMasterForm('type');resetMasterForm('season');resetMerchForm();
+  initializeConfigFields();refreshSelectors();refreshSupplyMerchSelectors();
+  renderProducts();renderMasters();renderHome();renderExtras();previewPrice();calc();
+  refreshSalesUI();refreshLoyaltyUI();
+  $('rel-message').textContent=`Conectado · ${data.products.length} productos, ${data.types.length} tipos, ${data.seasons.length} temporadas, ${data.merchandise.length} mercancías.`;
+}
+async function commitLive(work,message){
+  const result=await work();if(result&&result.data&&result.config)applyLive(result);
+  if(message)toast(message);return result;
+}
 function toast(message){const box=$('toast');box.textContent=message;box.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>box.hidden=true,3500)}
-function save(){try{persistCatalog(data);return true}catch{toast('No fue posible guardar: exporta un respaldo desde Ajustes.');return false}}
-function saveConfig(){
-  const numeric=Object.fromEntries(NUMERIC_CONFIG_KEYS.map(key=>[key,$(key).value]));
-  const supplies=Object.fromEntries(supplyCatalog(config).map(item=>[item.id,{
-    packageCost:$(`supply-${item.id}-cost`).value,units:$(`supply-${item.id}-units`).value,
-    merchandiseId:$(`supply-${item.id}-merchandise`).value,isDelivery:$(`supply-${item.id}-delivery`).value==='si'
-  }]));
+async function saveConfig(){
   try{
+    const numeric=Object.fromEntries(NUMERIC_CONFIG_KEYS.map(key=>[key,$(key).value]));
+    const supplies=Object.fromEntries(supplyCatalog(config).map(item=>[item.id,{
+      packageCost:$(`supply-${item.id}-cost`).value,units:$(`supply-${item.id}-units`).value,
+      merchandiseId:$(`supply-${item.id}-merchandise`).value,isDelivery:$(`supply-${item.id}-delivery`).value==='si'
+    }]));
     const updated=buildConfiguration(numeric,supplies,data.merchandise,config.customSupplies);
-    persistConfig(updated);config=updated;renderMasters();renderExtras();calc();
-    toast('Configuración e insumos guardados.');
-  }catch(error){toast(error.message);}
+    const amount=await online().saveSettings(updated);
+    applyLive(online().getView());toast(`${amount} cambio(s) de configuración e insumos guardados en PostgreSQL.`);
+  }catch(error){toast(`No se guardó todo: ${error.message}. Usa «Actualizar desde Supabase» para conciliar.`);}
 }
 function typeById(id){return data.types.find(t=>t.id===id)}
 function seasonById(id){return data.seasons.find(s=>s.id===id)}
@@ -76,7 +91,7 @@ function renderProducts(){refreshSelectors();const list=getFiltered();filteredId
   $('products').innerHTML=list.map(p=>{
     const type=typeById(p.typeId),seasons=[seasonById(productSeasonId(p))].filter(Boolean);
     const tags=seasons.map(s=>`<span class="season-pill ${s.active?'':'off'}">${html(s.name)}</span>`).join('')||'<span class="muted">Sin temporada</span>';
-    const reason=p.active?'':`<div class="hint"><strong>Motivo:</strong> ${html(p.deletionReason||'No indicado')}<br>${html(shortDate(p.deletedAt))}</div>`;
+    const reason=p.active?'':p.deletionReason?`<div class="hint"><strong>Motivo local:</strong> ${html(p.deletionReason)}</div>`:'';
     return `<tr class="${p.active?'':'row-inactive'}">
     <td><input class="check-product" type="checkbox" data-select="${html(p.id)}" ${selectedIds.has(p.id)?'checked':''} ${p.active?'':'disabled'} aria-label="Seleccionar ${html(p.name)}"></td>
     <td><strong>${html(p.name)}</strong>${p.notes?`<button class="product-note-icon" type="button" data-product-note="${html(p.id)}" aria-label="Ver observaciones de ${html(p.name)}" aria-describedby="suite-tooltip" aria-expanded="false">ⓘ</button>`:''}${reason}</td>
@@ -94,11 +109,14 @@ $('resetfilters').addEventListener('click',()=>{['search','category','seasonfilt
 $('producttable').addEventListener('change',e=>{const c=e.target.closest('[data-select]');if(!c)return;c.checked?selectedIds.add(c.dataset.select):selectedIds.delete(c.dataset.select);updateBulkInfo()});
 $('producttable').addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(!btn)return;const p=data.products.find(x=>x.id===btn.dataset.id);if(!p)return;if(btn.dataset.action==='edit-product')editProduct(p.id);if(btn.dataset.action==='deactivate-product')openDeactivation('product',p);if(btn.dataset.action==='restore-product')restore('product',p.id)});
 $('selectall').addEventListener('change',e=>{selectedIds=e.target.checked?new Set(filteredIds):new Set();renderProducts()});$('bulkseason').addEventListener('change',updateBulkInfo);
-$('bulkapply').addEventListener('click',()=>{
-  try{const sid=$('bulkseason').value;const season=seasonById(sid);
-    const count=setSeasonForProducts(data,selectedIds,sid);
-    save();selectedIds.clear();renderProducts();toast(`${count} producto(s) asignado(s) a ${season.name}.`);
-  }catch(e){toast(e.message)}
+$('bulkapply').addEventListener('click',async()=>{
+  const sid=$('bulkseason').value,ids=[...selectedIds].map(id=>data.products.find(p=>p.id===id)?.remoteId).filter(Boolean);
+  if(!ids.length)return;
+  if(!confirm(`¿Asignar temporada a ${ids.length} producto(s) en Supabase?`))return;
+  $('bulkapply').disabled=true;
+  try{const count=await online().assignSeason(ids,sid);applyLive(online().getView());toast(`${count} producto(s) actualizados en Supabase.`);}
+  catch(error){applyLive(online().getView());toast(`Operación parcial o fallida: ${error.message}`)}
+  finally{$('bulkapply').disabled=false;}
 });
 function resetProductForm(){
   editingProduct=null;$('formtitle').textContent='Agregar producto';$('productform').reset();refreshSelectors();
@@ -123,19 +141,18 @@ function editProduct(id){editingProduct=id;go('nuevo')}
 function previewPrice(){const raw=$('productprice').value,price=raw===''?null:Number(raw);const amount=price===null?0:Math.max(0,price);$('previewgain').textContent=price===null||price<=0?'—':money(amount*.5);$('previewinsumos').textContent=price===null||price<=0?'—':money(amount*.25);$('previewlabor').textContent=price===null||price<=0?'—':money(amount*.25)}
 $('productprice').addEventListener('input',previewPrice);
 $('cancel').onclick=$('cancelbottom').onclick=()=>{editingProduct=null;go('catalogo')};
-$('productform').addEventListener('submit',e=>{
-  e.preventDefault();
+$('productform').addEventListener('submit',async e=>{
+  e.preventDefault();const button=$('productform').querySelector('[type="submit"]');button.disabled=true;
   try{
-    // Validación independiente del HTML: tampoco permite guardar 0 al editar un producto.
     const price=assertPrice($('productprice').value);
-    saveProduct(data,{
-      id:editingProduct,name:$('productname').value,typeId:$('productcat').value,
-      price,seasonId:$('productseason').value,notes:$('productnotes').value
-    });
-    if(!save())return;
-    const edited=Boolean(editingProduct);editingProduct=null;selectedIds.clear();go('catalogo');
-    toast(edited?'Producto actualizado.':'Producto registrado.');
+    const next=structuredClone(data);
+    const product=saveProduct(next,{id:editingProduct,name:$('productname').value,typeId:$('productcat').value,
+      price,seasonId:$('productseason').value,notes:$('productnotes').value});
+    const wasEdit=Boolean(editingProduct);
+    await commitLive(()=>online().saveProduct(product),wasEdit?'Producto actualizado en Supabase.':'Producto registrado en Supabase.');
+    go('catalogo');
   }catch(err){toast(err.message);if(/precio/i.test(err.message))$('productprice').focus()}
+  finally{button.disabled=false;}
 });
 function renderMasters(){document.querySelectorAll('[data-master]').forEach(b=>b.classList.toggle('active',b.dataset.master===currentMaster));$('typespanel').hidden=currentMaster!=='types';$('seasonspanel').hidden=currentMaster!=='seasons';$('merchandisepanel').hidden=currentMaster!=='merchandise';renderTypes();renderSeasons();renderMerchandise();refreshSelectors()}
 function setMaster(which){currentMaster=which;renderMasters()}
@@ -144,7 +161,7 @@ function masterRows(kind){const items=kind==='type'?data.types:data.seasons,show
   return items.filter(x=>show||x.active).map(item=>{
     const count=kind==='type'?typeAssociationCount(data,item.id):data.products.filter(p=>productSeasonId(p)===item.id).length;
     const status=`<span class="status ${item.active?'':'off'}">${item.active?'Activo':'Baja lógica'}</span>`;
-    return `<tr><td><strong>${html(item.name)}</strong>${item.active?'':`<div class="hint">Motivo: ${html(item.deletionReason||'No indicado')} · ${html(shortDate(item.deletedAt))}</div>`}</td><td>${count}${kind==='type'&&count>0?'<div class="hint">Baja bloqueada por asociación</div>':''}</td><td>${status}</td><td class="num"><div class="row-actions"><button class="btn small" data-master-action="edit-${kind}" data-id="${html(item.id)}" type="button">Editar</button>${item.active?`<button class="btn small danger" data-master-action="deactivate-${kind}" data-id="${html(item.id)}" type="button" ${kind==='type'&&count>0?'disabled title="Reasigna primero los productos asociados"':''}>Dar de baja</button>`:`<button class="btn small" data-master-action="restore-${kind}" data-id="${html(item.id)}" type="button">Reactivar</button>`}</div></td></tr>`
+    return `<tr><td><strong>${html(item.name)}</strong></td><td>${count}</td><td>${status}</td><td class="num"><div class="row-actions"><button class="btn small" data-master-action="edit-${kind}" data-id="${html(item.id)}" type="button">Editar</button><button class="btn small danger" data-master-action="delete-${kind}" data-id="${html(item.id)}" type="button" ${count?'disabled title="Reasigna las referencias primero"':''}>Eliminar</button></div></td></tr>`;
   }).join('')||'<tr><td colspan="4" style="padding:28px;text-align:center">No hay registros.</td></tr>';
 }
 function renderTypes(){$('typetable').innerHTML=masterRows('type')}
@@ -152,43 +169,50 @@ function renderSeasons(){$('seasontable').innerHTML=masterRows('season')}
 function renderMerchandise(){
   const show=$('showinactivemerchandise').checked;
   $('merchtable').innerHTML=data.merchandise.filter(m=>m.active||show).map(m=>{
-    const count=merchandiseAssociationCount(config,m.id);
+    const count=liveService?.remote?.supplies.filter(x=>Number(x.TipoMercanciaID)===Number(m.remoteId)).length ?? merchandiseAssociationCount(config,m.id);
     const status=`<span class="status ${m.active?'':'off'}">${m.active?'Activo':'Baja lógica'}</span>`;
-    return `<tr><td><strong>${html(m.name)}</strong>${m.active?'':`<div class="hint">Motivo: ${html(m.deletionReason||'No indicado')} · ${html(shortDate(m.deletedAt))}</div>`}</td><td>${count} ${count>0?'<span class="hint">· Reasigna antes de dar de baja</span>':''}</td><td>${status}</td><td class="num"><div class="row-actions"><button class="btn small" type="button" data-merch-action="edit" data-id="${html(m.id)}">Editar</button>${m.active?`<button class="btn small danger" type="button" data-merch-action="deactivate" data-id="${html(m.id)}" ${count>0?'disabled title="Reasigna los insumos en Ajustes"':''}>Dar de baja</button>`:`<button class="btn small" type="button" data-merch-action="restore" data-id="${html(m.id)}">Reactivar</button>`}</div></td></tr>`;
+    return `<tr><td><strong>${html(m.name)}</strong></td><td>${count}</td><td>${status}</td><td class="num"><div class="row-actions"><button class="btn small" type="button" data-merch-action="edit" data-id="${html(m.id)}">Editar</button><button class="btn small danger" type="button" data-merch-action="delete" data-id="${html(m.id)}" ${count?'disabled title="Reasigna primero los insumos"':''}>Eliminar</button></div></td></tr>`;
   }).join('')||'<tr><td colspan="4" class="muted">No hay registros.</td></tr>';
 }
 function resetMerchForm(){editingMerchandise=null;$('merchform').reset();$('merchformheading').textContent='Nueva mercancía';$('merchformsubmit').textContent='Crear mercancía';$('merchcancel').hidden=true}
 $('merchcancel').onclick=resetMerchForm;
 $('showinactivemerchandise').addEventListener('change',renderMerchandise);
-$('merchform').addEventListener('submit',event=>{
-  event.preventDefault();const previous=editingMerchandise;
-  try{upsertMerchandise(data,{id:previous,name:$('merchname').value});if(!save())return;
-    resetMerchForm();renderMasters();refreshSupplyMerchSelectors();toast(previous?'Mercancía actualizada.':'Mercancía creada.');
-  }catch(error){toast(error.message)}
+$('merchform').addEventListener('submit',async event=>{
+  event.preventDefault();const button=$('merchformsubmit');button.disabled=true;
+  try{
+    const next=structuredClone(data),previous=editingMerchandise;
+    const item=upsertMerchandise(next,{id:previous,name:$('merchname').value});
+    await commitLive(()=>online().saveMaster('merchandise',item.name,previous?data.merchandise.find(x=>x.id===previous)?.remoteId:null),previous?'Mercancía actualizada.':'Mercancía creada.');
+  }catch(error){toast(error.message)}finally{button.disabled=false;}
 });
 $('merchtable').addEventListener('click',event=>{
   const button=event.target.closest('[data-merch-action]');if(!button)return;
   const item=data.merchandise.find(x=>x.id===button.dataset.id);if(!item)return;
   if(button.dataset.merchAction==='edit'){
     editingMerchandise=item.id;$('merchname').value=item.name;$('merchformheading').textContent='Editar mercancía';$('merchformsubmit').textContent='Guardar cambios';$('merchcancel').hidden=false;$('merchname').focus();
-  }else if(button.dataset.merchAction==='deactivate')openDeactivation('merchandise',item);
-  else if(button.dataset.merchAction==='restore')restore('merchandise',item.id);
+  }else if(button.dataset.merchAction==='delete')void deleteMasterRemote('merchandise',item);
 });
 
 function resetMasterForm(kind){if(kind==='type'){editingType=null;$('typeform').reset();$('typeformheading').textContent='Nuevo tipo de producto';$('typeformsubmit').textContent='Crear tipo';$('typecancel').hidden=true}else{editingSeason=null;$('seasonform').reset();$('seasonformheading').textContent='Nueva temporada';$('seasonformsubmit').textContent='Crear temporada';$('seasoncancel').hidden=true}}
 $('typecancel').onclick=()=>resetMasterForm('type');$('seasoncancel').onclick=()=>resetMasterForm('season');
 function startEditMaster(kind,id){const item=(kind==='type'?data.types:data.seasons).find(x=>x.id===id);if(!item)return;currentMaster=kind==='type'?'types':'seasons';renderMasters();if(kind==='type'){editingType=item.id;$('typename').value=item.name;$('typeformheading').textContent='Editar tipo de producto';$('typeformsubmit').textContent='Guardar cambios';$('typecancel').hidden=false;$('typename').focus()}else{editingSeason=item.id;$('seasonname').value=item.name;$('seasonformheading').textContent='Editar temporada';$('seasonformsubmit').textContent='Guardar cambios';$('seasoncancel').hidden=false;$('seasonname').focus()}}
-function saveMaster(kind){
+async function saveMaster(kind){
   const isType=kind==='type',id=isType?editingType:editingSeason,input=$(isType?'typename':'seasonname');
+  const button=$(isType?'typeformsubmit':'seasonformsubmit');button.disabled=true;
   try{
-    saveMasterUseCase(kind,id,input.value);
-    if(!save())return;
-    resetMasterForm(kind);renderMasters();renderProducts();renderHome();toast(id?'Registro actualizado.':'Registro creado.');
-  }catch(err){toast(err.message);input.focus()}
+    const draft=structuredClone(data),item=upsertMaster(draft,kind,{id,name:input.value});
+    await commitLive(()=>online().saveMaster(kind,item.name,id?Number(id.replace(/^(type_|season_)/,'')):null),id?'Catálogo actualizado.':'Registro creado en Supabase.');
+  }catch(err){toast(err.message);input.focus()}finally{button.disabled=false;}
 }
-function saveMasterUseCase(kind,id,name){return upsertMaster(data,kind,{id,name})}
 $('typeform').addEventListener('submit',e=>{e.preventDefault();saveMaster('type')});$('seasonform').addEventListener('submit',e=>{e.preventDefault();saveMaster('season')});
-function clickMaster(e){const btn=e.target.closest('[data-master-action]');if(!btn)return;const [action,kind]=btn.dataset.masterAction.split('-');const entry=(kind==='type'?data.types:data.seasons).find(x=>x.id===btn.dataset.id);if(!entry)return;if(action==='edit')startEditMaster(kind,entry.id);if(action==='deactivate')openDeactivation(kind,entry);if(action==='restore')restore(kind,entry.id)}
+async function deleteMasterRemote(kind,entry){
+  if(!confirm(`¿Eliminar definitivamente «${entry.name}» de PostgreSQL? Esta tabla NO tiene campo EstaActivo; no existe baja lógica para este catálogo.`))return;
+  try{
+    const remoteId=Number(entry.remoteId);
+    await commitLive(()=>online().deleteMaster(kind,remoteId),'Registro eliminado de PostgreSQL.');
+  }catch(error){toast(error.message);}
+}
+function clickMaster(e){const btn=e.target.closest('[data-master-action]');if(!btn)return;const [action,kind]=btn.dataset.masterAction.split('-');const entry=(kind==='type'?data.types:data.seasons).find(x=>x.id===btn.dataset.id);if(!entry)return;if(action==='edit')startEditMaster(kind,entry.id);if(action==='delete')void deleteMasterRemote(kind,entry)}
 $('typetable').addEventListener('click',clickMaster);$('seasontable').addEventListener('click',clickMaster);
 $('showinactivetypes').addEventListener('change',renderTypes);$('showinactiveseasons').addEventListener('change',renderSeasons);
 function recordFor(kind,id){return (kind==='product'?data.products:kind==='type'?data.types:kind==='season'?data.seasons:data.merchandise).find(r=>r.id===id)}
@@ -196,17 +220,30 @@ function openDeactivation(kind,record){if(!record.active)return;
   if(kind==='type'||kind==='merchandise'){try{if(kind==='type')assertTypeCanDeactivate(data,record.id);else assertMerchandiseCanDeactivate(config,record.id)}catch(err){toast(err.message);return}}
   pendingDeactivation={kind,id:record.id};const label=kind==='product'?'producto':kind==='type'?'tipo de producto':kind==='merchandise'?'mercancía':'temporada';const affected=kind==='type'?data.products.filter(p=>p.typeId===record.id).length:kind==='season'?data.products.filter(p=>productSeasonId(p)===record.id).length:0;
   $('deactivationtitle').textContent=`Dar de baja ${label}`;
-  $('deactivationdesc').textContent=`Vas a dar de baja «${record.name}». ${affected?`${affected} producto(s) mantendrán esta asociación histórica. `:''}No se eliminará físicamente. Para continuar, escribe el motivo de la baja y confirma.`;
+  $('deactivationdesc').textContent=`Vas a desactivar «${record.name}» en PostgreSQL. No se eliminará físicamente. IMPORTANTE: tu tabla Productos no tiene columna para guardar el motivo; este texto no se conservará en la base de datos.`;
   $('deactivationreason').value='';$('deactivationoverlay').hidden=false;document.body.style.overflow='hidden';$('deactivationreason').focus();
 }
 function closeDeactivation(){pendingDeactivation=null;$('deactivationoverlay').hidden=true;document.body.style.overflow=''}
 $('closemodal').onclick=$('canceldeactivation').onclick=closeDeactivation;
 $('deactivationoverlay').addEventListener('click',e=>{if(e.target===$('deactivationoverlay'))closeDeactivation()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('deactivationoverlay').hidden)closeDeactivation()});
-$('deactivationform').addEventListener('submit',e=>{e.preventDefault();if(!pendingDeactivation)return;const reason=$('deactivationreason').value.trim();if(reason.length<5){$('deactivationreason').setCustomValidity('Escribe al menos cinco caracteres.');$('deactivationreason').reportValidity();$('deactivationreason').setCustomValidity('');return}
-  const {kind,id}=pendingDeactivation;try{if(kind==='merchandise')deactivateMerchandise(data,config,id,reason);else deactivate(data,kind,id,reason);selectedIds.delete(id);if(!save())return;closeDeactivation();refreshSelectors();renderProducts();renderMasters();refreshSupplyMerchSelectors();renderHome();toast('Baja lógica registrada. El historial fue conservado.')}catch(err){toast(err.message);if(kind==='type'||kind==='merchandise')closeDeactivation()}
+$('deactivationform').addEventListener('submit',async e=>{
+  e.preventDefault();if(!pendingDeactivation)return;
+  const reason=$('deactivationreason').value.trim();if(reason.length<5){$('deactivationreason').reportValidity();return;}
+  const {kind,id}=pendingDeactivation;
+  if(kind!=='product'){toast('Los catálogos maestros se eliminan desde su tabla; no tienen campo EstaActivo.');return;}
+  try{
+    const p=data.products.find(x=>x.id===id);
+    await commitLive(()=>online().setProductActive(p.remoteId,false),'Producto desactivado en PostgreSQL. El motivo no se guarda en la tabla actual.');
+    closeDeactivation();
+  }catch(error){toast(error.message)}
 });
-function restore(kind,id){const item=recordFor(kind,id);if(!item||item.active)return;if(!confirm(`¿Reactivar «${item.name}»? Su historial de bajas se conservará.`))return;try{if(kind==='merchandise')reactivateMerchandise(data,id);else reactivate(data,kind,id);if(!save())return;refreshSelectors();refreshSupplyMerchSelectors();renderProducts();renderMasters();renderHome();toast('Registro reactivado.')}catch(err){toast(err.message)}}
+async function restore(kind,id){
+  const item=recordFor(kind,id);if(!item||item.active||kind!=='product')return;
+  if(!confirm(`¿Reactivar «${item.name}» en PostgreSQL?`))return;
+  try{await commitLive(()=>online().setProductActive(item.remoteId,true),'Producto reactivado.');}
+  catch(error){toast(error.message)}
+}
 // Cotizador 3D: Extras por pieza y Entrega por lote, ambos seleccionables.
 function val(id){return Math.max(0,Number($(id)?.value)||0)}
 function currentExtraSelections(){
@@ -298,21 +335,16 @@ function calc(){
   result.pricedExtras.forEach(x=>{const node=$(`extra-total-${x.id}`);if(node)node.textContent=x.units>0?`${x.units} unidad(es) · ${x.total===null?'Pendiente':money(x.total)}`:'No seleccionado · 0 unidades'});
   $('details').textContent=`Material estimado (incluye soportes y purga capturados en el gramaje): ${result.grams.toFixed(1)} g · ${result.plates} placa(s) · ${result.pieces} pieza(s) · ${val('colors')} color(es). La reserva se aplica a producción; los extras se agregan después.`;
 }
-$('save-quote-product').addEventListener('click',()=>{
+$('save-quote-product').addEventListener('click',async()=>{
+  const button=$('save-quote-product');button.disabled=true;
   try{
-    if(!latestQuoteIsValid)throw new Error('Faltan configurar costos de insumos para guardar la cotización.');
+    if(!latestQuoteIsValid)throw new Error('Faltan costos de insumos para guardar la cotización.');
     const tier=document.querySelector('input[name="quote-tier"]:checked')?.value||'recommended';
-    const p=saveQuotedProduct(data,{name:$('quotename').value,typeId:$('quote-type').value,seasonId:$('quote-season').value},latestQuote,tier);
-    if(!save()){
-      data.products=data.products.filter(x=>x.id!==p.id);
-      return;
-    }
-    editingProduct=null;selectedIds.clear();
-    $('search').value=p.name;
-    $('category').value='';$('seasonfilter').value='';$('statusfilter').value='active';
-    go('catalogo');
-    toast(`Producto guardado con precio ${selectQuoteOffer(latestQuote,tier).name.toLowerCase()}: ${money(p.price)}.`);
-  }catch(err){toast(err.message)}
+    const draft=structuredClone(data);
+    const p=saveQuotedProduct(draft,{name:$('quotename').value,typeId:$('quote-type').value,seasonId:$('quote-season').value},latestQuote,tier);
+    await commitLive(()=>online().saveProduct(p),`Producto guardado en Supabase: ${money(p.price)} (${tier}).`);
+    $('search').value=p.name;$('category').value='';$('seasonfilter').value='';$('statusfilter').value='active';go('catalogo');
+  }catch(error){toast(error.message)}finally{button.disabled=false;}
 });
 // Delegación: los Extras se generan dinámicamente y deben responder a cambios
 // del checkbox tanto en Chrome de escritorio como en navegadores móviles.
@@ -421,7 +453,7 @@ function initializeConfigFields(){
     const costLabel=`Costo del paquete de ${item.name}`,unitsLabel='Unidades que contiene el paquete';
     const costHelp=`Ingresa el precio TOTAL pagado por un paquete de ${item.name}, en pesos mexicanos. Ejemplo: si el paquete completo costó $189, escribe 189; no el precio de una unidad.`;
     const unitsHelp=`Escribe la cantidad TOTAL de unidades que contiene un paquete de ${item.name}, usando un número entero positivo. Ejemplo: si el paquete trae 200 piezas, escribe 200. El costo unitario será costo del paquete ÷ unidades.`;
-    return `<div class="supply-card" data-supply-card="${html(item.id)}"><h4>${html(item.name)}</h4><div class="formgrid">
+    return `<div class="supply-card" data-supply-card="${html(item.id)}"><h4>${html(item.name)}</h4>${config.supplies?.[item.id]?.remoteId?`<div class="row-actions"><button type="button" class="btn small" data-supply-rename="${html(item.id)}">Renombrar</button><button type="button" class="btn small danger" data-supply-delete="${html(item.id)}">Eliminar</button></div>`:''}<div class="formgrid">
       <div class="field"><div class="label-with-help"><label for="${delivery}">¿Es insumo para entrega?</label>${helpControl('Sí: aparece en la sección Entrega de TODOS los cotizadores, pero solo se cobra si lo seleccionas al cotizar. No: elige la Mercancía donde será un Extra opcional.', '¿Es insumo para entrega?')}</div><select id="${delivery}" data-supply-delivery="${html(item.id)}"><option value="no">No</option><option value="si">Sí</option></select></div>
       <div class="field"><div class="label-with-help"><label for="${merch}">Mercancía</label>${helpControl('Solo se habilita cuando ¿Es insumo para entrega? está en No. Selecciona el cotizador que ofrecerá este insumo como Extra opcional.', 'Mercancía')}</div><select id="${merch}" data-supply-merchandise="${html(item.id)}"></select></div>
       <div class="field"><div class="label-with-help"><label for="${cost}">${html(costLabel)}</label>${helpControl(costHelp,costLabel)}</div><input id="${cost}" type="number" inputmode="decimal" min="0" step=".01" placeholder="Ej. 189" data-supply-input="${html(item.id)}"></div>
@@ -431,6 +463,18 @@ function initializeConfigFields(){
   if(!supplyEventsRegistered){
   supplyEventsRegistered=true;
   $('supplyfields').addEventListener('input',event=>{const id=event.target.dataset.supplyInput;if(id)showUnitCost(id)});
+  $('supplyfields').addEventListener('click',async event=>{
+    const rename=event.target.closest('[data-supply-rename]'),remove=event.target.closest('[data-supply-delete]');
+    const id=(rename||remove)?.dataset.supplyRename||(remove?.dataset.supplyDelete);if(!id)return;
+    const item=supplyCatalog(config).find(x=>x.id===id),remoteId=config.supplies?.[id]?.remoteId;
+    if(!item||!remoteId)return;
+    try{
+      if(rename){const name=prompt('Nuevo nombre del insumo',item.name);if(name===null||name===item.name)return;
+        await commitLive(()=>online().renameSupply(remoteId,name),'Insumo renombrado en Supabase.');}
+      else if(confirm(`¿Eliminar definitivamente el insumo «${item.name}» de Supabase?`))
+        await commitLive(()=>online().deleteSupply(remoteId),'Insumo eliminado de PostgreSQL.');
+    }catch(error){toast(error.message)}
+  });
   $('supplyfields').addEventListener('change',event=>{
     if(event.target.dataset.supplyDelivery){
       syncSupplyDeliveryState(event.target.dataset.supplyDelivery);
@@ -472,27 +516,12 @@ function fillConfigurationFields(){
 initializeConfigFields();
 
 $('supplyfilter').addEventListener('change',regroupSupplyCards);
-$('add-supply-form').addEventListener('submit',event=>{
-  event.preventDefault();
+$('add-supply-form').addEventListener('submit',async event=>{
+  event.preventDefault();const button=$('add-supply-form').querySelector('[type="submit"]');button.disabled=true;
   try{
-    const newName=$('new-supply-name').value;
-    const extended=createCustomSupply(config,newName);
-    // Recopila también lo que el usuario haya editado en otros insumos.
-    const numeric=Object.fromEntries(NUMERIC_CONFIG_KEYS.map(key=>[key,$(key).value]));
-    const entries=Object.fromEntries(supplyCatalog(config).map(item=>[item.id,{
-      packageCost:$(`supply-${item.id}-cost`).value,units:$(`supply-${item.id}-units`).value,
-      merchandiseId:$(`supply-${item.id}-merchandise`).value,
-      isDelivery:$(`supply-${item.id}-delivery`).value==='si'
-    }]));
-    const updated=buildConfiguration(numeric,entries,data.merchandise,extended.customSupplies);
-    persistConfig(updated);
-    config=updated;
-    initializeConfigFields();
-    $('supplyfilter').value=QUOTE_MERCHANDISE_ID;regroupSupplyCards();
-    renderMasters();renderExtras();calc();
+    await commitLive(()=>online().createSupply($('new-supply-name').value),'Insumo creado en PostgreSQL. Ahora puedes configurar su costo.');
     $('new-supply-name').value='';
-    toast('Insumo agregado y guardado. Configura su costo, unidades y clasificación.');
-  }catch(error){toast(error.message)}
+  }catch(error){toast(error.message)}finally{button.disabled=false;}
 });
 renderExtras();
 initTooltips(id=>data.products.find(p=>p.id===id)?.notes||'');
@@ -526,7 +555,8 @@ $('importjson').addEventListener('change',async e=>{
     const parsed=JSON.parse(await file.text());
     if(!confirm('¿Reemplazar los datos locales por el respaldo seleccionado? Exporta primero tu respaldo actual.'))return;
     restoreSuiteBackup(parsed);
-    toast('Respaldo importado correctamente.');
+    if(liveService)applyLive(await liveService.load());
+    toast('Respaldo importado. Los catálogos operativos se actualizaron desde Supabase.');
   }catch(error){alert('No se pudo importar: '+error.message)}
   finally{e.target.value=''}
 });
@@ -538,25 +568,28 @@ initLoyaltyUI({getSales:()=>getSalesBackup().records,toast});
 try{const count=syncLoyaltySales(getSalesBackup().records);if(count)refreshLoyaltyUI();}
 catch{toast('Hay ventas guardadas pendientes de acumular sellos. Exporta un respaldo y revisa el almacenamiento.');}
 
-// Primera etapa opcional: PostgreSQL/Supabase, transferencia manual con copia preventiva.
-initCloudUI({
+// PostgreSQL es la fuente de verdad para catálogos y configuración.
+// Se conserva la información local histórica de Ventas y Lealtad sin mezclarla
+// con Productos remotos ni subirlos automáticamente.
+const cloudUI=initCloudUI({
   getLocalBackup:makeSuiteBackup,
   applyRemoteBackup:async backup=>restoreSuiteBackup(backup),
-  saveSafetyBackup:async()=>download('SubliGoris_ANTES_DE_DESCARGAR_NUBE_PRIVADO.json',JSON.stringify(makeSuiteBackup(),null,2),'application/json'),
-  toast
+  saveSafetyBackup:async()=>download('SubliGoris_ANTES_RESTAURAR_NUBE_PRIVADO.json',JSON.stringify(makeSuiteBackup(),null,2),'application/json'),
+  toast,
+  afterRestore:async()=>{if(liveService)applyLive(await liveService.load())}
 });
-
-// v0.8.1: tablas operativas existentes. Importación aditiva y publicación explícita.
-initRelationalUI({
-  getLocal:()=>({data,config}),
-  applyImported:async result=>{
-    data=result.data;config=result.config;
-    persistCatalog(data);persistConfig(config);
-    editingProduct=null;selectedIds.clear();
-    initializeConfigFields();refreshSelectors();refreshSupplyMerchSelectors();
-    renderProducts();renderMasters();renderHome();renderExtras();calc();
+$('rel-refresh').addEventListener('click',async()=>{
+  const button=$('rel-refresh');button.disabled=true;
+  try{applyLive(await online().load());toast('Catálogos actualizados desde Supabase.');}
+  catch(error){$('rel-message').textContent=`Error: ${error.message}`;toast(error.message);}
+  finally{button.disabled=false;}
+});
+initAuthUI({
+  onReady:async repository=>{
+    const service=createLiveCatalogService(repository);
+    const loaded=await service.load();
+    liveService=service;applyLive(loaded);cloudUI.refreshSession();
+    return loaded;
   },
-  saveSafetyBackup:async()=>download('SubliGoris_ANTES_DE_IMPORTACION_RELACIONAL_PRIVADO.json',JSON.stringify(makeSuiteBackup(),null,2),'application/json'),
-  saveCatalog:()=>persistCatalog(data),
-  toast
+  onLogout:()=>{liveService=null;cloudUI.refreshSession();}
 });
