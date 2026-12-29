@@ -14,7 +14,8 @@ export function normalizeSupplySettings(raw,merchandiseIds=null,customSupplies=[
     return [item.id,{
       packageCost:entry.packageCost==null||entry.packageCost===''?null:Number.isFinite(cost)&&cost>=0?cost:null,
       units:entry.units==null||entry.units===''?null:Number.isSafeInteger(qty)&&qty>0?qty:null,
-      merchandiseId,isDelivery
+      merchandiseId,isDelivery,
+      ...(Number.isSafeInteger(Number(entry.remoteId))&&Number(entry.remoteId)>0?{remoteId:Number(entry.remoteId)}:{})
     }];
   }));
 }
