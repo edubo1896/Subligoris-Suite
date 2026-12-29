@@ -24,7 +24,7 @@ export class SupabaseRelationalRepository {
     throw new Error(`Demasiados registros en ${schema}.${table}; divide la importación por lotes.`);
   }
   async readAll(){
-    if(!this.authenticated)throw new Error('Inicia sesión en Supabase desde Ajustes antes de consultar las tablas.');
+    if(!this.authenticated)throw new Error('Inicia sesión para consultar los catálogos.');
     const [products,types,seasons,merchandise,supplies,settings]=await Promise.all([
       this.list(this.schemas.productos,'Productos'),this.list(this.schemas.tipoProducto,'TipoProducto'),this.list(this.schemas.temporada,'Temporada'),
       this.list(this.schemas.tipoMercancia,'TipoMercancia'),this.list(this.schemas.insumos,'Insumos'),this.list(this.schemas.configuracion,'Configuracion')
@@ -46,6 +46,24 @@ export class SupabaseRelationalRepository {
     if(!Array.isArray(result)||result.length!==1||!Number.isInteger(Number(result[0].ID)))throw new Error(`No se confirmó el alta en ${table}.`);
     return result[0];
   }
+  async delete(schema,table,id,baseline={}){
+    if(!Number.isSafeInteger(Number(id))||Number(id)<=0)throw new Error('ID remoto inválido.');
+    const guard=Object.entries(baseline).map(([col,val])=>`&${encodeURIComponent(col)}=${val==null?'is.null':`eq.${encodeURIComponent(val)}`}`).join('');
+    const rows=await this.client.request(`/rest/v1/${encodeURIComponent(table)}?ID=eq.${Number(id)}${guard}`,{
+      method:'DELETE',authorized:true,headers:{'Content-Profile':schema,Prefer:'return=representation'}});
+    if(!Array.isArray(rows)||rows.length!==1)throw new Error(`No se eliminó ${table} #${id}. Revisa permisos y asociaciones.`);
+    return rows[0];
+  }
+  static masterNames=Object.freeze({tipoProducto:'TipoProducto',tipoMercancia:'TipoMercancia',temporada:'Temporada'});
+  masterTable(kind){
+    const table=SupabaseRelationalRepository.masterNames[kind];
+    if(!table)throw new Error('Catálogo maestro desconocido.');
+    return {schema:this.schemas[kind],table};
+  }
+  createMaster(kind,values){const {schema,table}=this.masterTable(kind);return this.create(schema,table,values);}
+  updateMaster(kind,id,values,baseline){const {schema,table}=this.masterTable(kind);return this.update(schema,table,id,values,baseline);}
+  deleteMaster(kind,id,baseline){const {schema,table}=this.masterTable(kind);return this.delete(schema,table,id,baseline);}
+  deleteSupply(id,baseline){return this.delete(this.schemas.insumos,'Insumos',id,baseline);}
   // Operaciones semánticas para que Application no conozca esquemas PostgreSQL.
   updateProduct(id,values,baseline){return this.update(this.schemas.productos,'Productos',id,values,baseline);}
   createProduct(values){return this.create(this.schemas.productos,'Productos',values);}
