@@ -7,11 +7,26 @@
   <title>SubliGoris Suite · Ventas y 3D</title>
   <link rel="stylesheet" href="assets/styles.css">
 </head>
-<body>
+<body data-auth="locked">
+<div id="auth-screen" class="auth-screen" role="region" aria-label="Acceso a SubliGoris">
+ <div class="auth-card">
+  <div class="auth-brand">◈ SUBLIGORIS</div>
+  <h1>Iniciar sesión</h1>
+  <p>Accede a tus catálogos de SubliGoris mediante Supabase.</p>
+  <form id="auth-form" class="auth-form">
+   <div class="field"><label for="auth-email">Correo electrónico</label><input id="auth-email" type="email" autocomplete="username" required placeholder="correo@ejemplo.com"></div>
+   <div class="field"><label for="auth-password">Contraseña</label><input id="auth-password" type="password" autocomplete="current-password" required></div>
+   <button type="submit" class="btn primary" id="auth-submit">Iniciar sesión</button>
+  </form>
+  <p id="auth-message" class="cloud-message" role="status" aria-live="polite">Validando configuración…</p>
+  <details id="auth-error-details" class="cloud-error-details" hidden><summary>Ver detalle técnico</summary><pre id="auth-error-text"></pre></details>
+  <p class="hint">Se utiliza Supabase Auth. La contraseña no se guarda en la configuración ni en el catálogo.</p>
+ </div>
+</div>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.8.3</span></div>
-    <div class="eyebrow">Administración comercial</div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.8.6</span></div>
+    <div class="eyebrow">Administración comercial <span class="auth-header-user"><span id="auth-user"></span> <button type="button" id="auth-logout" class="btn small">Cerrar sesión</button></span></div>
     <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones, ventas y lealtad en una misma plataforma.</p>
   </div>
 </header>
@@ -36,7 +51,7 @@
     <button class="tile" data-go="ventas" type="button"><span class="tile-icon">▤</span><strong>Ventas y pedidos</strong><small>Historial, clientes, cobros y utilidades registradas.</small></button>
     <button class="tile" data-go="lealtad" type="button"><span class="tile-icon">✧</span><strong>Programa de Lealtad</strong><small>Ocho sellos, saldo acumulado y canje de regalos.</small></button>
   </div>
-  <div class="panel"><div class="panel-head"><h2>Resumen del catálogo</h2><span class="hint">Guardado en este navegador</span></div><div class="stats"><div class="stat"><span class="name">Productos activos</span><strong class="value" id="homeactive">—</strong></div><div class="stat"><span class="name">Productos dados de baja</span><strong class="value" id="homeinactive">—</strong></div><div class="stat"><span class="name">Temporadas activas</span><strong class="value" id="homeseasons">—</strong></div></div></div>
+  <div class="panel"><div class="panel-head"><h2>Resumen del catálogo</h2><span class="hint">Datos de Supabase</span></div><div class="stats"><div class="stat"><span class="name">Productos activos</span><strong class="value" id="homeactive">—</strong></div><div class="stat"><span class="name">Productos dados de baja</span><strong class="value" id="homeinactive">—</strong></div><div class="stat"><span class="name">Temporadas activas</span><strong class="value" id="homeseasons">—</strong></div></div></div>
 </section>
 
 <section id="catalogo" hidden>
@@ -51,7 +66,7 @@
   </div></div>
   <div class="stats stats-single"><div class="stat"><span class="name">Productos encontrados</span><strong class="value" id="count">0</strong></div></div>
   <div class="panel">
-    <div class="panel-head"><div><h3>Listado de productos</h3><p class="hint">Desliza horizontalmente la tabla para ver todas las acciones.</p></div><div class="hint">Los registros inactivos permanecen disponibles para consultas y reportes.</div></div>
+    <div class="panel-head"><div><h3>Listado de productos</h3><p class="hint">Desliza horizontalmente la tabla para ver todas las acciones.</p></div><div class="hint">Los registros inactivos permanecen consultables. El motivo de baja se conserva solo en este navegador y no en Supabase.</div></div>
     <div class="bulkbar"><label class="inline"><input type="checkbox" id="selectall"> Seleccionar visibles</label><span id="selectedcount" class="hint">0 seleccionados</span><label class="sr-only" for="bulkseason">Temporada para selección</label><select id="bulkseason"></select><button class="btn small" type="button" id="bulkapply">Asignar temporada</button></div>
     <div class="scroll"><table class="table" id="producttable"><thead><tr><th><span class="sr-only">Seleccionar</span></th><th>Nombre del producto</th><th>Tipo</th><th>Temporadas</th><th class="num">Precio</th><th class="num">Ganancia</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody id="products"></tbody></table></div>
   </div>
@@ -76,31 +91,31 @@
       <div class="field wide"><label for="productnotes">Observaciones / dimensiones (opcional)</label><textarea id="productnotes" rows="3" maxlength="1500" placeholder="Ej. Ancho: 10 cm; alto: 15 cm. Imprimir con soportes tipo árbol."></textarea><div class="hint">Se muestran mediante el ícono ⓘ junto al nombre del producto. Máximo 1500 caracteres.</div></div>
     </div>
     <div class="preview"><span class="hint">Distribución estimada para precios nuevos o modificados · 50 / 25 / 25</span><div class="preview-grid"><div><small>Ganancia · 50%</small><strong id="previewgain">$0.00</strong></div><div><small>Insumos · 25%</small><strong id="previewinsumos">$0.00</strong></div><div><small>Mano de obra · 25%</small><strong id="previewlabor">$0.00</strong></div></div></div>
-    <div class="note">Al cambiar únicamente el nombre, tipo o temporada de un producto importado, se conservará su ganancia registrada. Si cambias el precio, se aplicará la distribución 50/25/25.</div>
+    <div class="note">Al cambiar únicamente el nombre, tipo o temporada de un producto importado, se conservará su ganancia registrada. La tabla Productos conserva el precio, no almacena desglose de costos ni utilidad especial del cotizador.</div>
     <div class="actions"><button class="btn primary" type="submit">Guardar producto</button><button class="btn" type="button" id="cancelbottom">Cancelar</button></div>
   </form>
 </section>
 
 <section id="catalogos" hidden>
-  <div class="section-head"><div><h2 class="page-title">Catálogos maestros</h2><p class="subhead">Administra tipos de producto, temporadas y mercancías sin borrar información histórica.</p></div></div>
+  <div class="section-head"><div><h2 class="page-title">Catálogos maestros</h2><p class="subhead">Administra tipos de producto, temporadas y mercancías con cambios directos en PostgreSQL.</p></div></div>
   <div class="subnav" role="group" aria-label="Elegir catálogo"><button class="active" data-master="types" type="button">Tipos de producto</button><button data-master="seasons" type="button">Temporada</button><button data-master="merchandise" type="button">Mercancía</button></div>
   <div id="typespanel">
     <div class="panel"><div class="panel-head"><div><h3 id="typeformheading">Nuevo tipo de producto</h3><p class="hint">Si renombras un tipo, sus productos conservarán la asociación automáticamente.</p></div></div>
       <form id="typeform" class="master-form"><div class="field"><label for="typename">Nombre del tipo *</label><input required minlength="2" maxlength="80" id="typename" placeholder="Ej. Figuras Articuladas"></div><button class="btn primary" id="typeformsubmit" type="submit">Crear tipo</button><button class="btn" id="typecancel" type="button" hidden>Cancelar edición</button></form>
     </div>
-    <div class="panel"><div class="panel-head"><h3>Tipos registrados</h3><label class="inline hint"><input type="checkbox" id="showinactivetypes" checked> Mostrar inactivos</label></div><div class="scroll"><table class="table master-table"><thead><tr><th>Tipo de producto</th><th>Productos asociados</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody id="typetable"></tbody></table></div></div>
+    <div class="panel"><div class="panel-head"><h3>Tipos registrados</h3><label class="inline hint" hidden><input type="checkbox" id="showinactivetypes" checked> Mostrar inactivos</label></div><div class="scroll"><table class="table master-table"><thead><tr><th>Tipo de producto</th><th>Productos asociados</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody id="typetable"></tbody></table></div></div>
   </div>
   <div id="seasonspanel" hidden>
-    <div class="panel"><div class="panel-head"><div><h3 id="seasonformheading">Nueva temporada</h3><p class="hint">Temporadas iniciales: Navidad, Halloween, Graduación y Verano.</p></div></div>
+    <div class="panel"><div class="panel-head"><div><h3 id="seasonformheading">Nueva temporada</h3><p class="hint">Las temporadas se consultan directamente desde la tabla Temporada en PostgreSQL.</p></div></div>
       <form id="seasonform" class="master-form"><div class="field"><label for="seasonname">Nombre de la temporada *</label><input required minlength="2" maxlength="80" id="seasonname" placeholder="Ej. San Valentín"></div><button class="btn primary" id="seasonformsubmit" type="submit">Crear temporada</button><button class="btn" id="seasoncancel" type="button" hidden>Cancelar edición</button></form>
     </div>
-    <div class="panel"><div class="panel-head"><h3>Temporadas registradas</h3><label class="inline hint"><input type="checkbox" id="showinactiveseasons" checked> Mostrar inactivas</label></div><div class="scroll"><table class="table master-table"><thead><tr><th>Temporada</th><th>Productos etiquetados</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody id="seasontable"></tbody></table></div></div>
+    <div class="panel"><div class="panel-head"><h3>Temporadas registradas</h3><label class="inline hint" hidden><input type="checkbox" id="showinactiveseasons" checked> Mostrar inactivas</label></div><div class="scroll"><table class="table master-table"><thead><tr><th>Temporada</th><th>Productos etiquetados</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody id="seasontable"></tbody></table></div></div>
   </div>
   <div id="merchandisepanel" hidden>
-    <div class="panel"><div class="panel-head"><div><h3 id="merchformheading">Nueva mercancía</h3><p class="hint">Mercancías iniciales: Producto 3D, Papelería (Cricut) y Sublimación. Reasigna los insumos antes de dar de baja una mercancía.</p></div></div>
+    <div class="panel"><div class="panel-head"><div><h3 id="merchformheading">Nueva mercancía</h3><p class="hint">Mercancías iniciales: Producto 3D, Papelería (Cricut) y Sublimación. Reasigna los insumos antes de eliminar una mercancía.</p></div></div>
       <form id="merchform" class="master-form"><div class="field"><label for="merchname">Nombre de la mercancía *</label><input id="merchname" required minlength="2" maxlength="80" placeholder="Ej. Bordado"></div><button class="btn primary" id="merchformsubmit" type="submit">Crear mercancía</button><button class="btn" id="merchcancel" type="button" hidden>Cancelar edición</button></form>
     </div>
-    <div class="panel"><div class="panel-head"><h3>Mercancías registradas</h3><label class="inline hint"><input type="checkbox" id="showinactivemerchandise" checked> Mostrar inactivas</label></div><div class="scroll"><table class="table master-table"><thead><tr><th>Mercancía</th><th>Insumos asociados</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody id="merchtable"></tbody></table></div></div>
+    <div class="panel"><div class="panel-head"><h3>Mercancías registradas</h3><label class="inline hint" hidden><input type="checkbox" id="showinactivemerchandise" checked> Mostrar inactivas</label></div><div class="scroll"><table class="table master-table"><thead><tr><th>Mercancía</th><th>Insumos asociados</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody id="merchtable"></tbody></table></div></div>
   </div>
 
 </section>
@@ -262,41 +277,32 @@
     <div class="actions"><button class="btn primary" id="saveconfig" type="button">Guardar configuración</button><button class="btn secondary" id="exportjson" type="button">Exportar respaldo</button><label class="btn secondary" for="importjson" style="cursor:pointer">Importar respaldo</label><input id="importjson" type="file" accept="application/json" hidden></div>
     <p class="foot">Los cambios se guardan al presionar «Guardar configuración». Solo los insumos seleccionados se incluyen en la cotización; si seleccionas uno sin precio configurado, el precio final quedará pendiente.</p>
   </div>
-  <div class="panel cloud-panel" id="cloud-panel">
-    <div class="panel-head"><div><h3>Base de datos · Supabase PostgreSQL</h3><p class="hint">La conexión se establece desde <code>config.js</code>. En esta pantalla solo se inicia sesión y se administran los respaldos.</p></div><span class="cloud-pill">Configuración por archivo</span></div>
-    <div class="note">Edita <code>config.js</code> en la raíz del proyecto, configura la URL, clave pública y el esquema correspondiente a cada tabla, y recarga. No publiques contraseñas ni claves secretas. Se requiere autenticación Supabase Auth y políticas RLS para proteger tus registros.</div>
-    <p class="hint" id="cloud-config-status">Comprobando configuración…</p>
-    <form id="cloud-login-form" class="cloud-login-form"><div class="formgrid">
-      <div class="field"><label for="cloud-email">Correo del usuario</label><input id="cloud-email" type="email" autocomplete="username" placeholder="tu-correo@ejemplo.com" required></div>
-      <div class="field"><label for="cloud-password">Contraseña</label><input id="cloud-password" type="password" autocomplete="current-password" required></div>
-    </div><div class="actions"><button class="btn primary" id="cloud-login" type="submit">Iniciar sesión</button><button class="btn" id="cloud-logout" type="button" disabled>Cerrar sesión</button><span id="cloud-identity" class="hint">Sin sesión iniciada</span></div></form>
-    <div class="cloud-actions"><button class="btn" id="cloud-check" type="button" disabled>Consultar nube</button><button class="btn primary" id="cloud-upload" type="button" disabled>↑ Subir respaldo</button><button class="btn" id="cloud-download" type="button" disabled>↓ Descargar y reemplazar local</button></div>
-    <p id="cloud-message" role="status" aria-live="polite" class="cloud-message">Configura la conexión para empezar. Si tu nube ya tiene datos, descárgalos antes de intentar subir cambios.</p>
-    <details id="cloud-error-details" class="cloud-error-details" hidden><summary>Ver detalle técnico del error</summary><pre id="cloud-error-text"></pre><p class="hint">Estos datos no incluyen contraseñas ni tokens. Para diagnosticar bloqueos CORS, consulta también la pestaña Red/Network del navegador.</p></details>
-    <p class="foot">El respaldo remoto pertenece a la cuenta autenticada y está protegido con Row Level Security (RLS). Esta etapa no permite colaboración entre usuarios ni resolución automática de conflictos.</p>
-  </div>
   <div class="panel relational-panel" id="relational-panel">
-    <div class="panel-head"><div><h3>Tablas operativas · Supabase (v0.8.5)</h3><p class="hint">Conexión real con Productos, Insumos y Configuración. Utiliza el mismo inicio de sesión de arriba. Las tablas TipoProducto, Temporada y TipoMercancia se consultan como catálogos de referencia.</p></div><span class="cloud-pill">Relacional</span></div>
-    <div class="note">En <strong>Supabase → Data API → Exposed schemas</strong> habilita los esquemas indicados en <code>config.js</code>; aplica permisos y políticas RLS limitadas a tu usuario. Consulta <code>database/002_operational_access.sql</code>. Primero importa y después publica los cambios revisados. Los registros existentes NO se sustituyen masivamente.</div>
-    <p class="hint">Esquema de Productos: <strong id="rel-products-schema">—</strong> (definido en <code>config.js</code>).</p>
-    <p class="hint" id="rel-schemas-summary">Esquemas por tabla: —</p>
-    <div class="cloud-actions"><button class="btn" id="rel-check" type="button">Probar acceso a tablas</button><button class="btn primary" id="rel-import" type="button">↓ Importar tablas</button><button class="btn" id="rel-plan" type="button">Revisar cambios</button><button class="btn" id="rel-publish" type="button">↑ Publicar cambios</button></div>
-    <p id="rel-message" class="cloud-message" role="status" aria-live="polite">Inicia sesión en la sección superior y prueba la conexión con las tablas.</p>
-    <p class="foot">La escritura es <strong>manual y confirmada</strong>, no automática. Solo publica los productos vinculados a Supabase, los nuevos creados después de importar y los insumos/configuraciones modificados. Los demás productos locales se conservan sin subirlos. Ventas, pagos, clientes y lealtad siguen en el almacenamiento local hasta que existan sus tablas. No cierres la página durante una publicación.</p>
+   <div class="panel-head"><div><h3>Catálogos · Supabase PostgreSQL</h3><p class="hint">Al iniciar sesión, los catálogos se consultan automáticamente. Cada alta o modificación se guarda directamente en la base de datos.</p></div><span class="cloud-pill">En línea</span></div>
+   <p class="hint" id="rel-schemas-summary">Esquemas configurados en config.js</p>
+   <div class="actions"><button type="button" class="btn" id="rel-refresh">↻ Actualizar desde Supabase</button><span id="rel-message" class="hint" role="status" aria-live="polite">Esperando sesión.</span></div>
+   <p class="foot">Las bajas de Productos usan <code>EstaActivo</code>. Los catálogos maestros solo tienen <code>ID</code> y <code>Descripcion</code>: eliminarlos físicamente requiere permisos y no deben tener registros asociados. Los motivos de baja no se guardan en PostgreSQL porque tu tabla Productos no tiene esa columna.</p>
   </div>
-  <div class="note">Mientras no actives la transferencia manual a la nube, los datos se guardan únicamente en este navegador. El respaldo contiene también clientes, ventas y el programa de lealtad: no lo compartas públicamente.</div>
+  <div class="panel cloud-panel" id="cloud-panel">
+   <div class="panel-head"><div><h3>Respaldo opcional · Supabase</h3><p class="hint">Utiliza la sesión iniciada al entrar a la suite. No se necesita otro login.</p></div><span class="cloud-pill">Respaldo</span></div>
+   <p id="cloud-config-status" class="hint"></p><p id="cloud-identity" class="hint">Sin sesión iniciada</p>
+   <div class="cloud-actions"><button type="button" class="btn" id="cloud-check" disabled>Consultar respaldo</button><button type="button" class="btn" id="cloud-upload" disabled>↑ Subir respaldo</button><button type="button" class="btn" id="cloud-download" disabled>↓ Restaurar respaldo</button></div>
+   <p id="cloud-message" role="status" class="cloud-message">La autenticación se realiza al entrar a SubliGoris.</p>
+   <p class="foot">El respaldo no sustituye a las tablas operativas ni sincroniza automáticamente Ventas y Lealtad; esas funciones mantienen almacenamiento local hasta que se creen sus tablas.</p>
+  </div>
+  <div class="note">Catálogo, tipos de producto, temporadas, mercancías, insumos y configuración se consultan y guardan en PostgreSQL. Ventas y Lealtad todavía se guardan localmente: exporta respaldos privados.</div>
 </section>
 
 <div class="modal-overlay" id="deactivationoverlay" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deactivationtitle" aria-describedby="deactivationdesc">
     <div class="panel-head"><h3 id="deactivationtitle">Confirmar baja lógica</h3><button class="icon-close" type="button" id="closemodal" aria-label="Cerrar">×</button></div>
     <p id="deactivationdesc" class="subhead">Indica el motivo de esta baja. El registro no se borrará y podrás consultarlo posteriormente.</p>
-    <form id="deactivationform"><div class="field"><label for="deactivationreason">Motivo de la baja *</label><textarea id="deactivationreason" required minlength="5" maxlength="500" rows="4" placeholder="Ej. Producto descontinuado, cambio de catálogo, error de captura…"></textarea><div class="hint">Mínimo 5 caracteres. Este comentario quedará guardado en el historial del registro.</div></div><div class="actions modal-actions"><button type="button" class="btn" id="canceldeactivation">Cancelar</button><button type="submit" class="btn danger-solid">Confirmar baja lógica</button></div></form>
+    <form id="deactivationform"><div class="field"><label for="deactivationreason">Motivo de la baja *</label><textarea id="deactivationreason" required minlength="5" maxlength="500" rows="4" placeholder="Ej. Producto descontinuado, cambio de catálogo, error de captura…"></textarea><div class="hint">Mínimo 5 caracteres. El motivo no puede guardarse en la tabla Productos de Supabase porque no existe esa columna.</div></div><div class="actions modal-actions"><button type="button" class="btn" id="canceldeactivation">Cancelar</button><button type="submit" class="btn danger-solid">Confirmar baja lógica</button></div></form>
   </div>
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.8.3 · Datos locales · Sin sincronización automática con Google Sheets</footer>
+<footer class="foot">SubliGoris Suite · v0.8.6 · Catálogos PostgreSQL · Ventas y Lealtad locales</footer>
 </main>
 <script src="config.js"></script>
 <script type="module" src="src/main.js"></script>
