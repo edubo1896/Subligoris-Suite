@@ -7,7 +7,12 @@ export const DEFAULT_TABLE_SCHEMAS=Object.freeze({
   tipoProducto:'sistema',
   tipoMercancia:'sistema',
   temporada:'sistema',
-  configuracion:'sistema'
+  configuracion:'sistema',
+  cliente:'negocio',
+  venta:'negocio',
+  partidasVenta:'negocio',
+  estatusPago:'sistema',
+  estatusVenta:'sistema'
 });
 
 const IDENTIFIER=/^[a-z_][a-z0-9_]*$/;
