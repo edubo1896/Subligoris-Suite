@@ -1,6 +1,6 @@
 // Reglas puras para ventas. Sin DOM, Google Sheets ni localStorage.
 export const SALE_PAYMENT_STATES = ['paid','partial','pending','courtesy','review'];
-export const SALE_ORDER_STATES = ['registrado','elaboracion','listo','entregado','sin_dato'];
+export const SALE_ORDER_STATES = ['registrado','elaboracion','pendiente','listo','entregado','sin_dato'];
 export const MONTH_NAMES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
 const cents=value=>Math.round((Number(value)||0)*100);
 export const asMoney=value=>Math.round((Number(value)||0)*100)/100;
@@ -48,9 +48,10 @@ export function validateSaleInput(values){
 }
 export function computeSaleTotal(lines){return sumMoney(lines.map(x=>asMoney(Number(x.quantity)*Number(x.unitPrice)+Number(x.extraCharge||0)-Number(x.discount||0))));}
 export function computeSaleCosts(lines){return sumMoney(lines.map(x=>asMoney(Number(x.materialCost||0)+Number(x.laborCost||0)+Number(x.otherCost||0))));}
-export function saleTotal(sale){return sale.source==='google_sheet_pedidos'?sale.recordedTotal:computeSaleTotal(sale.lines||[]);}
+export function saleTotal(sale){return sale.source==='google_sheet_pedidos'||sale.source==='postgres_sale'?sale.recordedTotal:computeSaleTotal(sale.lines||[]);}
 export function saleProfit(sale){
   if(sale.source==='google_sheet_pedidos')return sale.recordedProfit;
+  if(sale.source==='postgres_sale')return null; // No se almacenan costos originales de las partidas en el DER.
   return asMoney((saleTotal(sale)||0)-computeSaleCosts(sale.lines||[]));
 }
 export function salePaymentStatus(sale){
@@ -64,6 +65,9 @@ export function salePaymentStatus(sale){
 }
 export function saleBalance(sale){
   // Al actualizar un estatus no inventamos un abono ni alteramos el total de Excel.
+  if(sale.source==='postgres_sale'){
+    const state=salePaymentStatus(sale);return state==='paid'||state==='courtesy'?0:state==='pending'?saleTotal(sale):null;
+  }
   if(SALE_PAYMENT_STATES.includes(sale.paymentStatusOverride)){
     const current=sale.paymentStatusOverride;
     if(current==='paid'||current==='courtesy')return 0;
@@ -76,6 +80,9 @@ export function saleBalance(sale){
     }
     return asMoney(Math.max(0,(saleTotal(sale)||0)-Number(sale.paymentReceived||0)));
   }
+  if(sale.source==='postgres_sale'){
+    const status=salePaymentStatus(sale);return status==='paid'||status==='courtesy'?0:status==='pending'?saleTotal(sale):null;
+  }
   if(sale.source==='google_sheet_pedidos'){
     const status=salePaymentStatus(sale);if(status==='pending')return saleTotal(sale);
     if(status==='paid'||status==='courtesy')return 0;
@@ -86,7 +93,7 @@ export function saleBalance(sale){
   return sale.courtesy?0:asMoney(Math.max(0,(saleTotal(sale)||0)-Number(sale.paymentReceived||0)));
 }
 export function saleMonth(sale){
-  if(sale.source==='google_sheet_pedidos')return sale.period||'SIN PERIODO';
+  if(sale.source==='google_sheet_pedidos'||(sale.source==='postgres_sale'&&sale.period))return sale.period||'SIN PERIODO';
   const month=Number(String(sale.date||'').slice(5,7));return MONTH_NAMES[month-1]||'SIN PERIODO';
 }
 export function saleSummary(sales){
