@@ -12,6 +12,7 @@ const ordered=[
  'src/domain/catalog.js',
  'src/domain/quote.js',
  'src/domain/sales.js',
+ 'src/domain/sales-relational.js',
  'src/domain/loyalty.js',
  'src/domain/cloud-snapshot.js',
  'src/domain/relational-mapper.js',
@@ -19,6 +20,7 @@ const ordered=[
  'src/domain/supplies.js',
  'src/application/catalog-service.js',
  'src/application/sales-service.js',
+ 'src/application/live-sales-service.js',
  'src/application/loyalty-service.js',
  'src/application/loyalty-sales-service.js',
  'src/application/merchandise-service.js',
@@ -28,6 +30,7 @@ const ordered=[
  'src/infrastructure/connection-config.js',
  'src/application/cloud-sync-service.js',
  'src/infrastructure/supabase-relational-rest.js',
+ 'src/infrastructure/supabase-sales-rest.js',
  'src/application/relational-sync-service.js',
  'src/application/live-catalog-service.js',
  'src/infrastructure/local-storage.js',
@@ -58,6 +61,6 @@ const combined=page
   .replace('<script src="config.js"></script>','')
   .replace('<script type="module" src="src/main.js"></script>',`<script>\n${script}\n</script>`);
 if(combined.includes('src/main.js')||combined.includes('href="assets/styles.css"'))throw new Error('Faltan recursos por incrustar');
-const output=path.resolve(root,'..','SubliGoris_Suite_v0_8_6_PUBLICA.html');
+const output=path.resolve(root,'..','SubliGoris_Suite_v0_8_7_PUBLICA.html');
 await writeFile(output,combined,'utf8');
 console.log(`HTML único generado: ${output} (${Buffer.byteLength(combined)} bytes)`);
