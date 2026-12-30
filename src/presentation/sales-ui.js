@@ -112,7 +112,7 @@ function showSaleDetail(id){
   const products=(sale.lines||[]).map(l=>`<tr><td>${sHtml(l.name)}<div class="hint">${sHtml(merchandiseName(guessedMerchandise(l)))}</div></td><td class="num">${sHtml(l.quantity)}</td><td class="num">${sMoney(l.unitPrice)}</td><td class="num">${sMoney(l.extraCharge)}</td><td class="num">${sIsHistorical(sale)?'Incluido en Excel':sMoney(l.discount)}</td><td class="num">${sIsRemote(sale)?'No disponible':isOld?sMoney(sale.recordedTotal):sMoney(asMoney(l.quantity*l.unitPrice+l.extraCharge-l.discount))}</td></tr>`).join('');
   const flags=(sale.flags||[]).length?`<div class="note"><strong>Observaciones para revisar (${sale.flags.length})</strong><ul class="sale-warning-list">${sale.flags.map(x=>`<li>${sHtml(x)}</li>`).join('')}</ul>Los importes originales se conservan. Revisa las discrepancias antes de conciliarlas.</div>`:'<p class="hint">No se identificaron discrepancias automáticas en este registro.</p>';
   const snapshot=sale.history?.length?`<div class="panel"><div class="panel-head"><h3>Historial del registro</h3></div><div class="scroll"><table class="table"><thead><tr><th>Movimiento</th><th>Fecha</th><th>Motivo</th></tr></thead><tbody>${sale.history.map(h=>`<tr><td>${sHtml(h.action)}</td><td>${sHtml(h.at||'')}</td><td>${sHtml(h.action==='update_status'?`${STAGE_LABELS[h.fromOrderStatus]||'Sin dato'} → ${STAGE_LABELS[h.toOrderStatus]||'Sin dato'} · ${PAYMENT_LABELS[h.fromPaymentStatus]||'Por revisar'} → ${PAYMENT_LABELS[h.toPaymentStatus]||'Por revisar'}`:(h.reason||'—'))}</td></tr>`).join('')}</tbody></table></div></div>`:'';
-  s$('sale-detail-content').innerHTML=`<div class="panel"><div class="panel-head"><h3>Información general</h3>${payBadge(sale)}</div><div class="sale-detail-grid">${meta.map(([a,b])=>`<div class="info"><small>${sHtml(a)}</small><strong>${sHtml(b)}</strong></div>`).join('')}</div>${sale.notes?`<div class="note"><strong>Observaciones:</strong> ${sHtml(sale.notes)}</div>`:''}${sale.deletionReason?`<div class="note"><strong>Motivo de baja:</strong> ${sHtml(sale.deletionReason)}</div>`:''}</div>
+  s$('sale-detail-content').innerHTML=`<div class="panel"><div class="panel-head"><h3>Información general</h3>${payBadge(sale)}</div><div class="sale-detail-grid">${meta.map(([a,b])=>`<div class="info"><small>${sHtml(a)}</small><strong>${sHtml(b)}</strong></div>`).join('')}</div>${sale.notes?`<div class="note"><strong>Comentarios:</strong> ${sHtml(sale.notes)}</div>`:''}${sale.deletionReason?`<div class="note"><strong>Motivo de baja:</strong> ${sHtml(sale.deletionReason)}</div>`:''}</div>
    <div class="panel"><div class="panel-head"><h3>Productos</h3><span class="hint">${sale.lines.length} partida(s)</span></div><div class="scroll"><table class="table sales-table"><thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Precio unitario</th><th class="num">Extra</th><th class="num">Descuento</th><th class="num">Importe</th></tr></thead><tbody>${products}</tbody></table></div></div>
    <div class="panel"><div class="panel-head"><h3>Desglose financiero</h3></div><div class="scroll"><table class="table sale-detail-finance"><thead><tr><th>Concepto</th><th class="num">Monto</th></tr></thead><tbody>${detailFinance(sale).map(([k,v])=>`<tr><td>${sHtml(k)}</td><td class="num">${sMoney(v)}</td></tr>`).join('')}</tbody></table></div>${flags}</div>${snapshot}`;
   s$('sale-edit-full').hidden=!remoteSalesService;
@@ -240,9 +240,10 @@ async function sSaveForm(e){e.preventDefault();
 }
 function sEditPartRow(line){
   const products=sCatalog().products.filter(p=>p.remoteId).sort((a,b)=>a.name.localeCompare(b.name,'es'));
-  const select='<option value="">Selecciona</option>'+products.map(p=>`<option value="${sHtml(p.id)}" ${line?.productId===p.id?'selected':''}>${sHtml(p.name)}</option>`).join('');
-  const row=document.createElement('div');row.className='formgrid sale-live-edit-part';row.dataset.editPart='true';
-  row.innerHTML=`<div class="field span4"><label>Producto</label><select data-edit-product required>${select}</select></div><div class="field"><label>Cantidad</label><input type="number" min="1" step="1" value="${Number(line?.quantity)||1}" data-edit-qty required></div><div class="field span2"><label>Estatus de Venta</label><select data-edit-stage>${Object.entries(STAGE_LABELS).filter(([k])=>k!=='sin_dato').map(([k,label])=>`<option value="${sHtml(k)}" ${k===(line?.stage||'registrado')?'selected':''}>${sHtml(label)}</option>`).join('')}</select></div><div class="field"><label>Acción</label><button class="btn small" type="button" data-edit-part-remove>Quitar partida</button></div>`;
+  const existing=Boolean(line?.remoteId);
+  const select='<option value="">Selecciona</option>'+products.map(p=>`<option value="${sHtml(p.id)}" ${line?.productId===p.id?'selected':''}>${sHtml(p.name)}</option>`).join('')+(existing&&!products.some(p=>p.id===line.productId)?`<option value="${sHtml(line.productId)}" selected>Producto no disponible · ID ${sHtml(line.productId)}</option>`:'');
+  const row=document.createElement('div');row.className='formgrid sale-live-edit-part';row.dataset.editPart='true';if(existing)row.dataset.partId=String(line.remoteId);
+  row.innerHTML=`<div class="field span4"><label>Producto</label><select data-edit-product required ${existing?'disabled title="Producto bloqueado para esta partida"':''}>${select}</select>${existing?'<span class="hint">Producto bloqueado. Puedes quitar la partida y agregar otra.</span>':''}</div><div class="field"><label>Cantidad</label><input type="number" min="1" step="1" value="${Number(line?.quantity)||1}" data-edit-qty required></div><div class="field span2"><label>Estatus de Venta</label><select data-edit-stage>${Object.entries(STAGE_LABELS).filter(([k])=>k!=='sin_dato').map(([k,label])=>`<option value="${sHtml(k)}" ${k===(line?.stage||'registrado')?'selected':''}>${sHtml(label)}</option>`).join('')}</select></div><div class="field"><label>Acción</label><button class="btn small" type="button" data-edit-part-remove>Quitar partida</button></div>`;
   s$('sale-edit-parts').append(row);
 }
 function sEditFullSale(){
@@ -254,6 +255,7 @@ function sEditFullSale(){
   s$('sale-edit-client').value=sale.client;
   s$('sale-edit-phone').value=sale.contactPhone||'';
   s$('sale-edit-total').value=saleTotal(sale)??0;
+  s$('sale-edit-comments').value=sale.notes||'';
   s$('sale-edit-full-payment').value=salePaymentStatus(sale)==='review'?'pending':salePaymentStatus(sale);
   s$('sale-edit-parts').innerHTML='';
   for(const item of sale.lines)sEditPartRow({...item,stage:({1:'registrado',2:'elaboracion',3:'pendiente',4:'listo',5:'entregado'}[item.remoteStageId]||'registrado')});
@@ -264,15 +266,15 @@ async function sSaveFullEdit(e){
   if(!sale||!remoteSalesService)return;
   const btn=s$('sale-full-edit-form').querySelector('[type="submit"]');btn.disabled=true;
   try{
-    const values={client:s$('sale-edit-client').value,phone:s$('sale-edit-phone').value,total:s$('sale-edit-total').value,paymentStatus:s$('sale-edit-full-payment').value,
-      lines:[...s$('sale-edit-parts').querySelectorAll('[data-edit-part]')].map(row=>({productId:row.querySelector('[data-edit-product]').value,quantity:row.querySelector('[data-edit-qty]').value,stageId:({registrado:1,elaboracion:2,pendiente:3,listo:4,entregado:5})[row.querySelector('[data-edit-stage]').value]}))};
+    const values={client:s$('sale-edit-client').value,phone:s$('sale-edit-phone').value,total:s$('sale-edit-total').value,paymentStatus:s$('sale-edit-full-payment').value,comments:s$('sale-edit-comments').value,
+      lines:[...s$('sale-edit-parts').querySelectorAll('[data-edit-part]')].map(row=>({partId:row.dataset.partId?`partida_pg_${row.dataset.partId}`:null,productId:row.querySelector('[data-edit-product]').value,quantity:row.querySelector('[data-edit-qty]').value,stageId:({registrado:1,elaboracion:2,pendiente:3,listo:4,entregado:5})[row.querySelector('[data-edit-stage]').value]}))};
     await remoteSalesService.updateDetails(sale.id,values);await reloadRemoteSales();showSaleDetail(sale.id);sToast('Venta actualizada en PostgreSQL.');
   }catch(err){sToast(err.message)}finally{btn.disabled=false;}
 }
 function sExportCSV(){
   const cell=value=>{let text=String(value??'');if(/^[=+\-@\t\r]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"'};
-  const rows=[['ID','Origen','Fila Excel','Mes','Fecha','Cliente','Teléfono de contacto','Productos','Estado pago','Estado elaboración','Importe','Utilidad','Saldo','Activo','Observaciones revisión','Motivo baja']];
-  salesState.records.forEach(s=>rows.push([s.id,s.source,s.sourceRow||'',saleMonth(s),s.date||'',s.client,s.contactPhone||'',s.lines.map(l=>`${l.name} x${l.quantity}`).join(' | '),PAYMENT_LABELS[salePaymentStatus(s)],STAGE_LABELS[s.orderStatus],saleTotal(s)??'',saleProfit(s)??'',saleBalance(s)??'',s.active!==false?'Sí':'No',(s.flags||[]).join(' / '),s.deletionReason||'']));
+  const rows=[['ID','Origen','Fila Excel','Mes','Fecha','Cliente','Teléfono de contacto','Productos','Estado pago','Estado elaboración','Importe','Utilidad','Saldo','Activo','Observaciones revisión','Comentarios','Motivo baja']];
+  salesState.records.forEach(s=>rows.push([s.id,s.source,s.sourceRow||'',saleMonth(s),s.date||'',s.client,s.contactPhone||'',s.lines.map(l=>`${l.name} x${l.quantity}`).join(' | '),PAYMENT_LABELS[salePaymentStatus(s)],STAGE_LABELS[s.orderStatus],saleTotal(s)??'',saleProfit(s)??'',saleBalance(s)??'',s.active!==false?'Sí':'No',(s.flags||[]).join(' / '),s.notes||'',s.deletionReason||'']));
   const blob=new Blob(['\ufeff'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SubliGoris_Ventas_v0_7_1_Privado.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);sToast('CSV de ventas exportado. Contiene información privada de clientes.');
 }
