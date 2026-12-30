@@ -25,7 +25,7 @@
 </div>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.8.7</span></div>
+    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.8.8</span></div>
     <div class="eyebrow">Administración comercial <span class="auth-header-user"><span id="auth-user"></span> <button type="button" id="auth-logout" class="btn small">Cerrar sesión</button></span></div>
     <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones, ventas y lealtad en una misma plataforma.</p>
   </div>
@@ -49,7 +49,7 @@
     <button class="tile" data-go="catalogos" type="button"><span class="tile-icon">≡</span><strong>Catálogos maestros</strong><small>Administra tipos de producto, temporadas y mercancías.</small></button>
     <button class="tile" data-go="cotizador" type="button"><span class="tile-icon">◈</span><strong>Cotizador 3D</strong><small>Estima material, energía, desgaste y precio de venta.</small></button>
     <button class="tile" data-go="ventas" type="button"><span class="tile-icon">▤</span><strong>Ventas y pedidos</strong><small>Historial, clientes, cobros y utilidades registradas.</small></button>
-    <button class="tile" data-go="lealtad" type="button"><span class="tile-icon">✧</span><strong>Programa de Lealtad</strong><small>Ocho sellos, saldo acumulado y canje de regalos.</small></button>
+    <button class="tile" data-go="lealtad" type="button"><span class="tile-icon">✧</span><strong>Programa de Lealtad</strong><small>Próximamente: integración de sellos y recompensas con PostgreSQL.</small></button>
   </div>
   <div class="panel"><div class="panel-head"><h2>Resumen del catálogo</h2><span class="hint">Datos de Supabase</span></div><div class="stats"><div class="stat"><span class="name">Productos activos</span><strong class="value" id="homeactive">—</strong></div><div class="stat"><span class="name">Productos dados de baja</span><strong class="value" id="homeinactive">—</strong></div><div class="stat"><span class="name">Temporadas activas</span><strong class="value" id="homeseasons">—</strong></div></div></div>
 </section>
@@ -197,6 +197,14 @@
 </section>
 
 <section id="lealtad" hidden>
+  <div class="panel loyalty-coming-soon" role="status" aria-labelledby="loyalty-coming-title">
+    <div class="loyalty-coming-icon" aria-hidden="true">✧</div>
+    <span class="eyebrow">SUBLIGORIS · PRÓXIMAMENTE</span>
+    <h2 id="loyalty-coming-title">Estamos trabajando en ello</h2>
+    <p>El Programa de Lealtad estará disponible próximamente. Estamos preparando su integración con la base de datos para consultar sellos y recompensas desde cualquier dispositivo.</p>
+    <button type="button" class="btn primary" data-go="inicio">Volver al inicio</button>
+  </div>
+  <div class="loyalty-suspended" style="display:none" aria-hidden="true">
   <div class="section-head"><div><h2 class="page-title">Programa de Lealtad</h2><p class="subhead">Consulta las compras de Ventas y Pedidos, acumula 1 sello por cada $100 MXN y canjea al llegar a 8.</p></div></div>
   <div class="panel loyalty-main">
     <div class="loyalty-topline"><div><span class="eyebrow">TARJETA DE RECOMPENSAS</span><h3 id="loyalty-current-client">Selecciona un cliente</h3></div><span class="loyalty-badge">8 SELLOS = 1 REGALO</span></div>
@@ -219,6 +227,7 @@
     <div class="scroll"><table class="table loyalty-history-table"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Detalle</th><th class="num">Sellos</th><th class="num">Avance</th><th class="num">Saldo</th></tr></thead><tbody id="loyalty-history-rows"></tbody></table></div>
   </div>
   <p class="hint loyalty-disclaimer">Los sellos se generan automáticamente al registrar una venta nueva con importe positivo en Ventas y Pedidos. Las cortesías no acumulan y el historial de Excel no se acredita retroactivamente. Se utiliza el total de la venta, independientemente del anticipo recibido. Los datos se guardan en este navegador.</p>
+  </div>
 </section>
 
 <section id="nuevaventa" hidden>
@@ -229,7 +238,7 @@
       <div class="field"><label for="sale-phone">Número de contacto (opcional)</label><input id="sale-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" placeholder="Ej. 55 1234 5678"><span class="hint">Se guardará únicamente como dato de contacto. No se enviarán mensajes automáticos.</span></div>
       <div class="field"><label for="sale-date">Fecha de registro (se genera en PostgreSQL)</label><input id="sale-date" type="date" required readonly></div>
       <div class="field"><label for="sale-stage">Estatus de Venta</label><select id="sale-stage" disabled><option value="registrado" selected>Registrado</option></select><span class="hint">Las ventas nuevas siempre inician como Registrado. Puedes actualizarlo después desde Detalle de venta.</span></div>
-      <div class="field wide"><label for="sale-notes">Observaciones (pendiente de campo en PostgreSQL)</label><textarea id="sale-notes" rows="2" maxlength="1500" disabled placeholder="Aún no disponible: agregar columna para conservar notas"></textarea><span class="hint">El diagrama actual no tiene columna Observaciones en negocio.Venta. Este campo se habilitará al ampliar el esquema.</span></div>
+      <div class="field wide"><label for="sale-notes">Comentarios</label><textarea id="sale-notes" rows="2" maxlength="1500" placeholder="Comentarios del pedido (opcional)"></textarea><span class="hint">Se guardan en negocio.Venta.Comentarios y podrás consultarlos y editarlos desde el detalle.</span></div>
     </div></div>
     <div class="panel"><div class="panel-head"><div><h3>Productos de la venta</h3><p class="hint">Selecciona productos del Catálogo 3D. Nombre, mercancía y precio se llenan automáticamente. PostgreSQL guarda ProductoID, Cantidad, EstatusVentaID y Total; el desglose de precio, descuentos y costos por partida aún no tiene columnas propias.</p></div><button class="btn" id="sale-add-line" type="button">+ Agregar producto</button></div><div id="sale-lines" class="sale-lines"></div></div>
     <div class="panel"><div class="panel-head"><h3>Resumen financiero del pedido</h3><span class="pill">MXN</span></div><div class="sales-kpis sales-preview"><div class="stat"><span class="name">Total de la venta</span><strong class="value" id="sale-preview-total">$0.00</strong></div></div>
@@ -253,12 +262,13 @@
     <div class="actions sale-edit-actions"><button class="btn primary" type="submit">Guardar cambios</button><button class="btn" id="sale-cancel-status" type="button">Cancelar</button></div>
   </form>
   <form id="sale-full-edit-form" class="panel" hidden>
-    <div class="panel-head"><div><h3>Editar información de la venta</h3><p class="hint">Se actualizan Cliente, Total y PartidasVenta en PostgreSQL. El modelo actual no conserva el precio original por partida ni el importe abonado; verifica el total antes de guardar.</p></div></div>
+    <div class="panel-head"><div><h3>Editar información de la venta</h3><p class="hint">Puedes actualizar cliente, total, estatus y comentarios. Los productos ya registrados están bloqueados; puedes modificar cantidades, agregar o quitar partidas.</p></div></div>
     <div class="formgrid">
       <div class="field span3"><label for="sale-edit-client">Cliente</label><input id="sale-edit-client" required minlength="2" maxlength="150"></div>
       <div class="field span2"><label for="sale-edit-phone">Número celular</label><input id="sale-edit-phone" type="tel" inputmode="numeric" maxlength="15" placeholder="Solo dígitos"></div>
       <div class="field"><label for="sale-edit-total">Total de venta (MXN)</label><input id="sale-edit-total" type="number" min="0" step=".01" required></div>
       <div class="field span2"><label for="sale-edit-full-payment">Estatus de Pago</label><select id="sale-edit-full-payment"><option value="paid">Pagado</option><option value="partial">Parcial</option><option value="pending">Pendiente</option><option value="courtesy">Cortesía</option></select></div>
+      <div class="field wide"><label for="sale-edit-comments">Comentarios</label><textarea id="sale-edit-comments" rows="2" maxlength="1500" placeholder="Comentarios del pedido (opcional)"></textarea></div>
     </div>
     <div class="panel-head"><h3>Partidas registradas</h3><button type="button" class="btn" id="sale-edit-add-part">+ Agregar partida</button></div>
     <div id="sale-edit-parts"></div>
@@ -314,7 +324,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.8.7 · Catálogos PostgreSQL · Ventas y Lealtad locales</footer>
+<footer class="foot">SubliGoris Suite · v0.8.8 · Catálogos PostgreSQL · Ventas y Lealtad locales</footer>
 </main>
 <script src="config.js"></script>
 <script type="module" src="src/main.js"></script>
