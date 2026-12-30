@@ -238,3 +238,6 @@ body[data-auth="ready"] > .auth-screen{display:none!important}
 .auth-form{display:grid;gap:17px;margin:22px 0}.auth-form .btn{width:100%;min-height:48px}
 .auth-screen .cloud-error-details pre{font-size:11px}.auth-header-user{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;margin-left:16px}.auth-header-user #auth-user{font-size:12px;opacity:.88}
 @media (max-width:560px){.auth-header-user{display:flex;margin:12px 0}.auth-card{padding:22px}}
+
+/* Edición directa de partidas de venta (v0.8.7) */
+.sale-live-edit-part{border:1px solid var(--border,#dee4e8);border-radius:14px;padding:14px;margin:12px 0;background:var(--panel,#fff)}
