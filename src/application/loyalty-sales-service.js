@@ -4,7 +4,7 @@ import {registerLoyaltyPurchase} from './loyalty-service.js';
 // Interacción entre módulos: solo ventas nuevas marcadas por este release.
 // El ID de venta identifica de forma unívoca cada acreditación y evita duplicados.
 export function accrueLoyaltyForSale(loyaltyState,sale,at=new Date().toISOString()){
-  if(!sale||sale.source!=='suite_v06'||sale.loyaltyAutoAccrue!==true)return null;
+  if(!sale||!['suite_v06','postgres_sale'].includes(sale.source)||sale.loyaltyAutoAccrue!==true)return null;
   if(loyaltyState.movements.some(m=>m.type==='purchase'&&(m.saleId===sale.id||m.reference===`Venta ${sale.id}`)))return null;
   if(sale.courtesy)return null;
   const total=saleTotal(sale);
