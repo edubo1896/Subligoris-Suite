@@ -11,7 +11,10 @@ import {normalizeData,productSeasonId,typeAssociationCount,assertTypeCanDeactiva
 import {saveProduct,upsertMaster} from '../application/catalog-service.js';
 import {calculateQuote,selectQuoteOffer} from '../domain/quote.js';
 import {loadCatalog,persistCatalog,loadConfig,persistConfig} from '../infrastructure/local-storage.js';
-import {initSalesUI,getSalesBackup,restoreSalesBackup,refreshSalesUI} from './sales-ui.js';
+import {initSalesUI,getSalesBackup,restoreSalesBackup,refreshSalesUI,bindLiveSales,unbindLiveSales} from './sales-ui.js';
+import {createLiveSalesService} from '../application/live-sales-service.js';
+import {SupabaseSalesRepository} from '../infrastructure/supabase-sales-rest.js';
+import {getConfiguredSchemas} from '../infrastructure/connection-config.js';
 import {initCloudUI} from './cloud-ui.js';
 import {initAuthUI} from './auth-ui.js';
 import {createLiveCatalogService} from '../application/live-catalog-service.js';
@@ -161,7 +164,7 @@ function masterRows(kind){const items=kind==='type'?data.types:data.seasons,show
   return items.filter(x=>show||x.active).map(item=>{
     const count=kind==='type'?typeAssociationCount(data,item.id):data.products.filter(p=>productSeasonId(p)===item.id).length;
     const status=`<span class="status ${item.active?'':'off'}">${item.active?'Activo':'Baja lógica'}</span>`;
-    return `<tr><td><strong>${html(item.name)}</strong></td><td>${count}</td><td>${status}</td><td class="num"><div class="row-actions"><button class="btn small" data-master-action="edit-${kind}" data-id="${html(item.id)}" type="button">Editar</button><button class="btn small danger" data-master-action="delete-${kind}" data-id="${html(item.id)}" type="button" ${count?'disabled title="Reasigna las referencias primero"':''}>Eliminar</button></div></td></tr>`;
+    return `<tr><td><strong>${html(item.name)}</strong></td><td>${count}</td><td>${status}</td><td class="num"><div class="row-actions"><button class="btn small" data-master-action="edit-${kind}" data-id="${html(item.id)}" type="button">Editar</button></div></td></tr>`;
   }).join('')||'<tr><td colspan="4" style="padding:28px;text-align:center">No hay registros.</td></tr>';
 }
 function renderTypes(){$('typetable').innerHTML=masterRows('type')}
@@ -171,7 +174,7 @@ function renderMerchandise(){
   $('merchtable').innerHTML=data.merchandise.filter(m=>m.active||show).map(m=>{
     const count=liveService?.remote?.supplies.filter(x=>Number(x.TipoMercanciaID)===Number(m.remoteId)).length ?? merchandiseAssociationCount(config,m.id);
     const status=`<span class="status ${m.active?'':'off'}">${m.active?'Activo':'Baja lógica'}</span>`;
-    return `<tr><td><strong>${html(m.name)}</strong></td><td>${count}</td><td>${status}</td><td class="num"><div class="row-actions"><button class="btn small" type="button" data-merch-action="edit" data-id="${html(m.id)}">Editar</button><button class="btn small danger" type="button" data-merch-action="delete" data-id="${html(m.id)}" ${count?'disabled title="Reasigna primero los insumos"':''}>Eliminar</button></div></td></tr>`;
+    return `<tr><td><strong>${html(m.name)}</strong></td><td>${count}</td><td>${status}</td><td class="num"><div class="row-actions"><button class="btn small" type="button" data-merch-action="edit" data-id="${html(m.id)}">Editar</button></div></td></tr>`;
   }).join('')||'<tr><td colspan="4" class="muted">No hay registros.</td></tr>';
 }
 function resetMerchForm(){editingMerchandise=null;$('merchform').reset();$('merchformheading').textContent='Nueva mercancía';$('merchformsubmit').textContent='Crear mercancía';$('merchcancel').hidden=true}
@@ -190,7 +193,7 @@ $('merchtable').addEventListener('click',event=>{
   const item=data.merchandise.find(x=>x.id===button.dataset.id);if(!item)return;
   if(button.dataset.merchAction==='edit'){
     editingMerchandise=item.id;$('merchname').value=item.name;$('merchformheading').textContent='Editar mercancía';$('merchformsubmit').textContent='Guardar cambios';$('merchcancel').hidden=false;$('merchname').focus();
-  }else if(button.dataset.merchAction==='delete')void deleteMasterRemote('merchandise',item);
+  }
 });
 
 function resetMasterForm(kind){if(kind==='type'){editingType=null;$('typeform').reset();$('typeformheading').textContent='Nuevo tipo de producto';$('typeformsubmit').textContent='Crear tipo';$('typecancel').hidden=true}else{editingSeason=null;$('seasonform').reset();$('seasonformheading').textContent='Nueva temporada';$('seasonformsubmit').textContent='Crear temporada';$('seasoncancel').hidden=true}}
@@ -212,7 +215,7 @@ async function deleteMasterRemote(kind,entry){
     await commitLive(()=>online().deleteMaster(kind,remoteId),'Registro eliminado de PostgreSQL.');
   }catch(error){toast(error.message);}
 }
-function clickMaster(e){const btn=e.target.closest('[data-master-action]');if(!btn)return;const [action,kind]=btn.dataset.masterAction.split('-');const entry=(kind==='type'?data.types:data.seasons).find(x=>x.id===btn.dataset.id);if(!entry)return;if(action==='edit')startEditMaster(kind,entry.id);if(action==='delete')void deleteMasterRemote(kind,entry)}
+function clickMaster(e){const btn=e.target.closest('[data-master-action]');if(!btn)return;const [action,kind]=btn.dataset.masterAction.split('-');const entry=(kind==='type'?data.types:data.seasons).find(x=>x.id===btn.dataset.id);if(!entry)return;if(action==='edit')startEditMaster(kind,entry.id);}
 $('typetable').addEventListener('click',clickMaster);$('seasontable').addEventListener('click',clickMaster);
 $('showinactivetypes').addEventListener('change',renderTypes);$('showinactiveseasons').addEventListener('change',renderSeasons);
 function recordFor(kind,id){return (kind==='product'?data.products:kind==='type'?data.types:kind==='season'?data.seasons:data.merchandise).find(r=>r.id===id)}
@@ -588,8 +591,15 @@ initAuthUI({
   onReady:async repository=>{
     const service=createLiveCatalogService(repository);
     const loaded=await service.load();
-    liveService=service;applyLive(loaded);cloudUI.refreshSession();
-    return loaded;
+    liveService=service;applyLive(loaded);
+    try{
+      const salesService=createLiveSalesService(new SupabaseSalesRepository(repository,getConfiguredSchemas()),()=>data.products);
+      await bindLiveSales(salesService);
+    }catch(error){
+      $('sales-live-indicator').textContent=`Ventas aún no disponibles en PostgreSQL: ${error.message}`;
+      toast(`Catálogos conectados, pero falló Ventas: ${error.message}`);
+    }
+    cloudUI.refreshSession();return loaded;
   },
-  onLogout:()=>{liveService=null;cloudUI.refreshSession();}
+  onLogout:()=>{liveService=null;unbindLiveSales();cloudUI.refreshSession();}
 });
