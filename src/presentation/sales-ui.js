@@ -9,8 +9,8 @@ const s$=id=>document.getElementById(id);
 const sHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sMoney=v=>v===null||v===undefined||!Number.isFinite(Number(v))?'No disponible':new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(Number(v));
 const PAYMENT_LABELS={paid:'Pagado',pending:'Pendiente',partial:'Parcial',courtesy:'Cortesía',review:'Por revisar'};
-const STAGE_LABELS={registrado:'Registrado',elaboracion:'En elaboración',listo:'Listo para entregar',entregado:'Entregado',sin_dato:'Sin dato'};
-let salesState=loadSales(),saleUiCtx=null,salesLineNo=0,saleViewingId=null;
+const STAGE_LABELS={registrado:'Registrado',elaboracion:'En elaboración',pendiente:'Pendiente',listo:'Listo para entregar',entregado:'Entregado',sin_dato:'Sin dato'};
+let salesState=loadSales(),saleUiCtx=null,salesLineNo=0,saleViewingId=null,remoteSalesService=null;
 export function getSalesBackup(){return JSON.parse(JSON.stringify(salesState));}
 export function restoreSalesBackup(payload){
   if(!payload||!Array.isArray(payload.records)||payload.records.some(x=>!x||typeof x.id!=='string'||typeof x.client!=='string'||!Array.isArray(x.lines)))throw new Error('El respaldo de ventas no tiene una estructura válida.');
@@ -31,8 +31,9 @@ function guessedMerchandise(line){
 function matchesMerch(sale,id){
   return (sale.lines||[]).some(l=>id==='none'?!guessedMerchandise(l):guessedMerchandise(l)===id);
 }
-function sIsHistorical(sale){return sale.source==='google_sheet_pedidos'}
-function sRecordedMonth(sale){return sale.date?new Intl.DateTimeFormat('es-MX',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(sale.date+'T12:00:00Z')):`${sale.period||'Sin periodo'}`}
+function sIsHistorical(sale){return sale.source==='google_sheet_pedidos'||String(sale.folio||'').startsWith('H-PEDIDOS-')}
+function sIsRemote(sale){return sale.source==='postgres_sale'}
+function sRecordedMonth(sale){return (sale.period&&sIsHistorical(sale))?sale.period:sale.date?new Intl.DateTimeFormat('es-MX',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(sale.date+'T12:00:00Z')):`${sale.period||'Sin periodo'}`}
 function payBadge(sale){const code=salePaymentStatus(sale);return `<span class="sale-status ${sHtml(code)}">${sHtml(PAYMENT_LABELS[code]||'Por revisar')}</span>`}
 function sRowProducts(sale){const items=sale.lines||[];return items.slice(0,2).map(l=>sHtml(l.name)).join(' · ')+(items.length>2?` · +${items.length-2} más`:'')}
 function saleUnits(sale){return (sale.lines||[]).reduce((sum,line)=>sum+(Number(line.quantity)||0),0)}
@@ -93,6 +94,7 @@ export function refreshSalesUI(){
 }
 function detailFinance(sale){
   const total=saleTotal(sale),profit=saleProfit(sale);
+  if(sIsRemote(sale))return [['Total almacenado en PostgreSQL',total],['Saldo identificable según el estatus',saleBalance(sale)]];
   const material=asMoney(sale.lines.reduce((a,l)=>a+Number(l.materialCost||0),0));
   const labor=asMoney(sale.lines.reduce((a,l)=>a+Number(l.laborCost||0),0));
   const other=asMoney(sale.lines.reduce((a,l)=>a+Number(l.otherCost||0),0));
@@ -103,15 +105,17 @@ function showSaleDetail(id){
   const sale=salesState.records.find(x=>x.id===id);if(!sale)return;
   saleViewingId=id;
   s$('sale-status-form').hidden=true;
+  s$('sale-full-edit-form').hidden=true;
   const isOld=sIsHistorical(sale),status=salePaymentStatus(sale),due=saleBalance(sale);
-  s$('sale-detail-summary').textContent=isOld?'Importado sin alterar valores desde PEDIDOS. Las fechas exactas no están disponibles en el origen.':'Registro creado dentro de SubliGoris Suite.';
-  const meta=[['Cliente',sale.client],['Contacto',sale.contactPhone||'No registrado'],['Referencia',isOld?`PEDIDOS · fila ${sale.sourceRow}`:sale.id],['Fecha o período',sRecordedMonth(sale)],['Estatus de Pago',PAYMENT_LABELS[status]||status],['Estatus de Venta',STAGE_LABELS[sale.orderStatus]||'Sin dato'],[isOld?'Estado original en Excel':'Pago inicial registrado',isOld?(sale.paymentLabel||'Sin dato'):sMoney(sale.paymentReceived)],['Saldo pendiente',sMoney(due)]];
-  const products=(sale.lines||[]).map(l=>`<tr><td>${sHtml(l.name)}<div class="hint">${sHtml(merchandiseName(guessedMerchandise(l)))}</div></td><td class="num">${sHtml(l.quantity)}</td><td class="num">${sMoney(l.unitPrice)}</td><td class="num">${sMoney(l.extraCharge)}</td><td class="num">${sIsHistorical(sale)?'Incluido en Excel':sMoney(l.discount)}</td><td class="num">${isOld?sMoney(sale.recordedTotal):sMoney(asMoney(l.quantity*l.unitPrice+l.extraCharge-l.discount))}</td></tr>`).join('');
+  s$('sale-detail-summary').textContent=sIsRemote(sale)?'Datos consultados desde PostgreSQL. FechaRegistro es la fecha de registro, no necesariamente la fecha histórica del pedido. Los precios y abonos por partida no existen en el esquema actual.':isOld?'Importado sin alterar valores desde PEDIDOS. Las fechas exactas no están disponibles en el origen.':'Registro creado dentro de SubliGoris Suite.';
+  const meta=[['Cliente',sale.client],['Contacto',sale.contactPhone||'No registrado'],['Referencia',sale.folio|| (isOld?`PEDIDOS · fila ${sale.sourceRow}`:sale.id)],['Fecha o período',sRecordedMonth(sale)],['Estatus de Pago',PAYMENT_LABELS[status]||status],['Estatus de Venta',STAGE_LABELS[sale.orderStatus]||'Sin dato'],[sIsRemote(sale)?'Abono recibido (no disponible en tabla)':isOld?'Estado original en Excel':'Pago inicial registrado',sIsRemote(sale)?'No registrado en el modelo':isOld?(sale.paymentLabel||'Sin dato'):sMoney(sale.paymentReceived)],['Saldo pendiente',sMoney(due)]];
+  const products=(sale.lines||[]).map(l=>`<tr><td>${sHtml(l.name)}<div class="hint">${sHtml(merchandiseName(guessedMerchandise(l)))}</div></td><td class="num">${sHtml(l.quantity)}</td><td class="num">${sMoney(l.unitPrice)}</td><td class="num">${sMoney(l.extraCharge)}</td><td class="num">${sIsHistorical(sale)?'Incluido en Excel':sMoney(l.discount)}</td><td class="num">${sIsRemote(sale)?'No disponible':isOld?sMoney(sale.recordedTotal):sMoney(asMoney(l.quantity*l.unitPrice+l.extraCharge-l.discount))}</td></tr>`).join('');
   const flags=(sale.flags||[]).length?`<div class="note"><strong>Observaciones para revisar (${sale.flags.length})</strong><ul class="sale-warning-list">${sale.flags.map(x=>`<li>${sHtml(x)}</li>`).join('')}</ul>Los importes originales se conservan. Revisa las discrepancias antes de conciliarlas.</div>`:'<p class="hint">No se identificaron discrepancias automáticas en este registro.</p>';
   const snapshot=sale.history?.length?`<div class="panel"><div class="panel-head"><h3>Historial del registro</h3></div><div class="scroll"><table class="table"><thead><tr><th>Movimiento</th><th>Fecha</th><th>Motivo</th></tr></thead><tbody>${sale.history.map(h=>`<tr><td>${sHtml(h.action)}</td><td>${sHtml(h.at||'')}</td><td>${sHtml(h.action==='update_status'?`${STAGE_LABELS[h.fromOrderStatus]||'Sin dato'} → ${STAGE_LABELS[h.toOrderStatus]||'Sin dato'} · ${PAYMENT_LABELS[h.fromPaymentStatus]||'Por revisar'} → ${PAYMENT_LABELS[h.toPaymentStatus]||'Por revisar'}`:(h.reason||'—'))}</td></tr>`).join('')}</tbody></table></div></div>`:'';
   s$('sale-detail-content').innerHTML=`<div class="panel"><div class="panel-head"><h3>Información general</h3>${payBadge(sale)}</div><div class="sale-detail-grid">${meta.map(([a,b])=>`<div class="info"><small>${sHtml(a)}</small><strong>${sHtml(b)}</strong></div>`).join('')}</div>${sale.notes?`<div class="note"><strong>Observaciones:</strong> ${sHtml(sale.notes)}</div>`:''}${sale.deletionReason?`<div class="note"><strong>Motivo de baja:</strong> ${sHtml(sale.deletionReason)}</div>`:''}</div>
    <div class="panel"><div class="panel-head"><h3>Productos</h3><span class="hint">${sale.lines.length} partida(s)</span></div><div class="scroll"><table class="table sales-table"><thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Precio unitario</th><th class="num">Extra</th><th class="num">Descuento</th><th class="num">Importe</th></tr></thead><tbody>${products}</tbody></table></div></div>
    <div class="panel"><div class="panel-head"><h3>Desglose financiero</h3></div><div class="scroll"><table class="table sale-detail-finance"><thead><tr><th>Concepto</th><th class="num">Monto</th></tr></thead><tbody>${detailFinance(sale).map(([k,v])=>`<tr><td>${sHtml(k)}</td><td class="num">${sMoney(v)}</td></tr>`).join('')}</tbody></table></div>${flags}</div>${snapshot}`;
+  s$('sale-edit-full').hidden=!remoteSalesService;
   sGo('detalleventa');
 }
 function salesNewRow(){
@@ -148,8 +152,9 @@ let clientSuggestionIndex=-1;
 function sClientMatches(query){
   const normalized=normalizeName(query),unique=new Map();
   if(!normalized)return [];
-  for(const sale of salesState.records){
-    const name=String(sale.client||'').trim(),key=normalizeName(name);
+  const known=[...salesState.records.map(s=>s.client),...(remoteSalesService?.snapshot?.clients||[]).map(c=>c.Nombre)];
+  for(const candidate of known){
+    const name=String(candidate||'').trim(),key=normalizeName(name);
     if(key&&key.includes(normalized)&&!unique.has(key))unique.set(key,name);
   }
   return [...unique.values()].sort((a,b)=>{
@@ -200,16 +205,69 @@ function sHandleProductChange(node){
   sLineField(node,'unitPrice').value=product?.price??0;
   updateSalePreview();
 }
-function sSaveForm(e){e.preventDefault();
+async function reloadRemoteSales(){
+  if(!remoteSalesService)return;
+  const records=await remoteSalesService.load();
+  salesState={schemaVersion:2,records};
+  refreshSalesUI();
+  s$('sales-live-indicator').textContent=`PostgreSQL · ${records.length} ventas · folios y estatus consultados en línea`;
+}
+export async function bindLiveSales(service){
+  remoteSalesService=service;
+  await reloadRemoteSales();
+  s$('sales-import-json').disabled=true;
+}
+export function unbindLiveSales(){
+  remoteSalesService=null;
+  salesState=loadSales();
+  s$('sales-import-json').disabled=false;
+  s$('sales-live-indicator').textContent='No hay sesión remota. Las ventas anteriores permanecen en una copia local.';
+  refreshSalesUI();
+}
+async function sSaveForm(e){e.preventDefault();
   const values={client:s$('sale-client').value,contactPhone:s$('sale-phone').value,date:s$('sale-date').value,orderStatus:'registrado',courtesy:s$('sale-courtesy').checked,paymentReceived:s$('sale-initial-paid').value,
     notes:s$('sale-notes').value,lines:sReadLines()};
-  try{if(values.lines.some(line=>!line.productId))throw new Error('Selecciona un producto del Catálogo 3D para cada partida.');
-    const created=createSale(salesState,values);if(!saveSales()){salesState.records=salesState.records.filter(x=>x.id!==created.id);return;}
-    refreshSalesUI();showSaleDetail(created.id);
-    try{const credited=saleUiCtx.onSaleCreated?.(created);sToast(credited?'Venta guardada. Se actualizaron los sellos del cliente.':'Venta registrada y guardada.');}
-    catch(err){sToast('Venta guardada, pero no se pudieron actualizar los sellos. Se reintentará al abrir la Suite.');}
-
-  }catch(err){sToast(err.message)}
+  const button=s$('sales-form').querySelector('button[type="submit"]');button.disabled=true;
+  try{
+    if(!remoteSalesService)throw new Error('Inicia sesión y verifica el acceso a negocio.Venta antes de registrar.');
+    if(values.lines.some(line=>!line.productId))throw new Error('Selecciona un producto de PostgreSQL para cada partida.');
+    const result=await remoteSalesService.create(values);
+    await reloadRemoteSales();
+    const saved=salesState.records.find(x=>x.remoteId===Number(result.ID));
+    if(saved){showSaleDetail(saved.id);try{const count=saleUiCtx.onSaleCreated?.({...saved,loyaltyAutoAccrue:true});sToast(count?'Venta guardada en PostgreSQL. Sellos locales acreditados.':'Venta guardada en PostgreSQL con folio '+result.Folio);}catch{ sToast('Venta guardada en PostgreSQL, pero falló la lealtad local.'); }}
+    else{sGo('ventas');sToast('Venta '+result.Folio+' guardada en PostgreSQL.');}
+  }catch(err){sToast(err.message)}finally{button.disabled=false;}
+}
+function sEditPartRow(line){
+  const products=sCatalog().products.filter(p=>p.remoteId).sort((a,b)=>a.name.localeCompare(b.name,'es'));
+  const select='<option value="">Selecciona</option>'+products.map(p=>`<option value="${sHtml(p.id)}" ${line?.productId===p.id?'selected':''}>${sHtml(p.name)}</option>`).join('');
+  const row=document.createElement('div');row.className='formgrid sale-live-edit-part';row.dataset.editPart='true';
+  row.innerHTML=`<div class="field span4"><label>Producto</label><select data-edit-product required>${select}</select></div><div class="field"><label>Cantidad</label><input type="number" min="1" step="1" value="${Number(line?.quantity)||1}" data-edit-qty required></div><div class="field span2"><label>Estatus de Venta</label><select data-edit-stage>${Object.entries(STAGE_LABELS).filter(([k])=>k!=='sin_dato').map(([k,label])=>`<option value="${sHtml(k)}" ${k===(line?.stage||'registrado')?'selected':''}>${sHtml(label)}</option>`).join('')}</select></div><div class="field"><label>Acción</label><button class="btn small" type="button" data-edit-part-remove>Quitar partida</button></div>`;
+  s$('sale-edit-parts').append(row);
+}
+function sEditFullSale(){
+  if(!remoteSalesService){sToast('Conecta PostgreSQL para editar.');return;}
+  const sale=salesState.records.find(x=>x.id===saleViewingId);
+  if(!sale||!sIsRemote(sale))return;
+  s$('sale-status-form').hidden=true;
+  s$('sale-full-edit-form').hidden=false;
+  s$('sale-edit-client').value=sale.client;
+  s$('sale-edit-phone').value=sale.contactPhone||'';
+  s$('sale-edit-total').value=saleTotal(sale)??0;
+  s$('sale-edit-full-payment').value=salePaymentStatus(sale)==='review'?'pending':salePaymentStatus(sale);
+  s$('sale-edit-parts').innerHTML='';
+  for(const item of sale.lines)sEditPartRow({...item,stage:({1:'registrado',2:'elaboracion',3:'pendiente',4:'listo',5:'entregado'}[item.remoteStageId]||'registrado')});
+  s$('sale-edit-client').focus();
+}
+async function sSaveFullEdit(e){
+  e.preventDefault();const sale=salesState.records.find(x=>x.id===saleViewingId);
+  if(!sale||!remoteSalesService)return;
+  const btn=s$('sale-full-edit-form').querySelector('[type="submit"]');btn.disabled=true;
+  try{
+    const values={client:s$('sale-edit-client').value,phone:s$('sale-edit-phone').value,total:s$('sale-edit-total').value,paymentStatus:s$('sale-edit-full-payment').value,
+      lines:[...s$('sale-edit-parts').querySelectorAll('[data-edit-part]')].map(row=>({productId:row.querySelector('[data-edit-product]').value,quantity:row.querySelector('[data-edit-qty]').value,stageId:({registrado:1,elaboracion:2,pendiente:3,listo:4,entregado:5})[row.querySelector('[data-edit-stage]').value]}))};
+    await remoteSalesService.updateDetails(sale.id,values);await reloadRemoteSales();showSaleDetail(sale.id);sToast('Venta actualizada en PostgreSQL.');
+  }catch(err){sToast(err.message)}finally{btn.disabled=false;}
 }
 function sExportCSV(){
   const cell=value=>{let text=String(value??'');if(/^[=+\-@\t\r]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"'};
@@ -240,25 +298,42 @@ export function initSalesUI({getCatalog,go,toast,onSaleCreated}){
   s$('sale-courtesy').addEventListener('change',()=>{const bool=s$('sale-courtesy').checked;s$('sale-initial-paid').disabled=bool;if(bool)s$('sale-initial-paid').value='0';s$('sale-courtesy').closest('.sale-gift-option').classList.toggle('selected',bool);updateSalePreview()});
   s$('sale-edit-status').addEventListener('click',()=>{
     const sale=salesState.records.find(x=>x.id===saleViewingId);if(!sale)return;
+    s$('sale-full-edit-form').hidden=true;
     s$('sale-edit-stage').value=sale.orderStatus||'sin_dato';
     s$('sale-edit-payment').value=salePaymentStatus(sale);
     s$('sale-status-form').hidden=false;
     s$('sale-edit-stage').focus();
   });
   s$('sale-cancel-status').addEventListener('click',()=>s$('sale-status-form').hidden=true);
-  s$('sale-status-form').addEventListener('submit',e=>{
-    e.preventDefault();
-    const sale=salesState.records.find(x=>x.id===saleViewingId);if(!sale)return;
-    const snapshot=JSON.parse(JSON.stringify(sale));
+  s$('sale-status-form').addEventListener('submit',async e=>{
+    e.preventDefault();const sale=salesState.records.find(x=>x.id===saleViewingId);if(!sale)return;
+    const button=s$('sale-status-form').querySelector('[type="submit"]');button.disabled=true;
     try{
-      updateSaleStatuses(salesState,sale.id,{orderStatus:s$('sale-edit-stage').value,paymentStatus:s$('sale-edit-payment').value});
-      if(!saveSales()){Object.keys(sale).forEach(k=>delete sale[k]);Object.assign(sale,snapshot);return;}
-      refreshSalesUI();showSaleDetail(sale.id);sToast('Estatus de venta y pago actualizados.');
-    }catch(err){sToast(err.message)}
+      if(!remoteSalesService)throw new Error('Inicia sesión para actualizar la venta.');
+      await remoteSalesService.updateStatuses(sale.id,{orderStatus:s$('sale-edit-stage').value,paymentStatus:s$('sale-edit-payment').value});
+      await reloadRemoteSales();showSaleDetail(sale.id);sToast('Estatus actualizado en PostgreSQL.');
+    }catch(err){sToast(err.message)}finally{button.disabled=false;}
   });
+  s$('sale-edit-full').addEventListener('click',sEditFullSale);
+  s$('sale-edit-add-part').addEventListener('click',()=>sEditPartRow());
+  s$('sale-edit-parts').addEventListener('click',event=>{
+    const btn=event.target.closest('[data-edit-part-remove]');if(!btn)return;
+    if(s$('sale-edit-parts').children.length<=1){sToast('Una venta necesita al menos una partida.');return;}
+    btn.closest('[data-edit-part]').remove();
+  });
+  s$('sale-edit-full-cancel').addEventListener('click',()=>s$('sale-full-edit-form').hidden=true);
+  s$('sale-full-edit-form').addEventListener('submit',sSaveFullEdit);
   s$('sales-form').addEventListener('submit',sSaveForm);
   s$('sales-export-csv').onclick=sExportCSV;
+  s$('sales-refresh-live').addEventListener('click',async()=>{
+    if(!remoteSalesService){sToast('Inicia sesión para consultar PostgreSQL.');return;}
+    const button=s$('sales-refresh-live');button.disabled=true;
+    try{await reloadRemoteSales();sToast('Ventas actualizadas desde PostgreSQL.');}
+    catch(error){sToast('No se pudieron actualizar las ventas: '+error.message);}
+    finally{button.disabled=false;}
+  });
   s$('sales-import-json').addEventListener('change',async e=>{
+    if(remoteSalesService){window.alert('La importación histórica se realiza mediante el SQL de migración. Los datos de PostgreSQL no se reemplazan mediante JSON local.');e.target.value='';return;}
     const file=e.target.files[0];if(!file)return;
     try{const payload=JSON.parse(await file.text());const rows=payload.sales?.records||payload.records;
       if(!Array.isArray(rows)||rows.some(x=>!x||x.source!=='google_sheet_pedidos'||typeof x.id!=='string'||!Array.isArray(x.lines)))throw new Error('Selecciona el archivo privado de historial PEDIDOS.');
