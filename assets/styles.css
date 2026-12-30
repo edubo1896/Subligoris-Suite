@@ -241,3 +241,10 @@ body[data-auth="ready"] > .auth-screen{display:none!important}
 
 /* Edición directa de partidas de venta (v0.8.7) */
 .sale-live-edit-part{border:1px solid var(--border,#dee4e8);border-radius:14px;padding:14px;margin:12px 0;background:var(--panel,#fff)}
+
+/* Lealtad: pantalla informativa temporal. La interfaz anterior permanece oculta para no perder su estado local. */
+.loyalty-coming-soon{max-width:740px;margin:24px auto;padding:clamp(30px,5vw,58px);text-align:center;border-radius:24px;}
+.loyalty-coming-icon{display:grid;place-items:center;width:88px;height:88px;margin:0 auto 22px;border-radius:24px;background:#e5f5f2;border:1px solid #c0e6dc;color:#126c64;font-size:46px;}
+.loyalty-coming-soon h2{font-size:clamp(24px,4vw,34px);margin:14px 0;color:#173c48;}
+.loyalty-coming-soon p{color:#5a7079;line-height:1.7;max-width:510px;margin:0 auto 26px;}
+.loyalty-coming-soon .btn{min-width:180px;}
