@@ -16,6 +16,11 @@ export function validateContactForBigint(phone){
   if(!/^[0-9]{7,15}$/.test(normalized))throw new Error('El campo NumeroCelular de tu base es bigint: captura de 7 a 15 dígitos, sin +52 ni extensiones.');
   return normalized;
 }
+export function validateSaleComments(value){
+  const comments=String(value??'').trim();
+  if(comments.length>1500)throw new Error('Los comentarios no pueden exceder 1500 caracteres.');
+  return comments;
+}
 export function classifyPayment(total,paid,courtesy){
   if(courtesy)return 4;
   if(!Number.isFinite(Number(total))||Number(total)<=0)throw new Error('La venta necesita un total mayor que cero o ser cortesía.');
@@ -47,7 +52,7 @@ export function toRemoteSales(raw,catalogProducts=[]){
       date:timestamp.slice(0,10)||null,period:origin?.Periodo||null,sourceRow:origin?.FilaExcel||null,
       orderStatus,paymentStatusOverride:PAYMENT_FROM_ID[Number(s.EstatusPagoID)]||'review',paymentLabel:origin?.Pago||null,
       recordedTotal:s.Total==null?null:Number(s.Total),recordedProfit:origin?.['Ganancia neta']!=null&&/^-?[0-9.,]+$/.test(String(origin['Ganancia neta']))?Number(String(origin['Ganancia neta']).replaceAll(',','')):null,
-      paymentReceived:null,notes:'',
+      paymentReceived:null,notes:String(s.Comentarios??''),
       courtesy:Number(s.EstatusPagoID)===4,lines,history:[],flags:[],active:true,loyaltyAutoAccrue:false};
   });
 }
