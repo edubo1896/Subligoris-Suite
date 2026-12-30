@@ -10,7 +10,7 @@ test('config.js define un esquema independiente por tabla sin localStorage',()=>
   const value=getConfiguredConnection(source);
   assert.deepEqual(value,{url:'https://demo-proyecto.supabase.co',key:'sb_publishable_una_clave_publica'});
   const schemas=getConfiguredSchemas(source);
-  assert.deepEqual(schemas,{productos:'public',insumos:'insumos_3d',tipoProducto:'sistema',tipoMercancia:'sistema',temporada:'sistema',configuracion:'ajustes'});
+  assert.deepEqual(schemas,{...DEFAULT_TABLE_SCHEMAS,productos:'public',insumos:'insumos_3d',configuracion:'ajustes'});
   assert.equal(getConfiguredProductsSchema(source),'public');
   assert.deepEqual(getConnectionStatus(source),{url:value.url,schemas});
   assert.equal(Object.isFrozen(schemas),true);
