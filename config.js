@@ -7,13 +7,18 @@ window.SUBLIGORIS_CONFIG = Object.freeze({
   supabase: Object.freeze({
     url: 'https://gruypwmbvnzachgbaflr.supabase.co', // Ejemplo: 'https://tu-proyecto.supabase.co'
     publishableKey: 'sb_publishable_TnEEN1Qr5samTdMgjTLj0A__xpIpbK_', // Clave pública, no secreta
-    schemas: Object.freeze({
+     schemas: Object.freeze({
       productos: 'catalogo',
       insumos: 'catalogo',
       tipoProducto: 'sistema',
       tipoMercancia: 'sistema',
       temporada: 'sistema',
-      configuracion: 'sistema'
+      configuracion: 'sistema',
+      cliente: 'negocio',
+      venta: 'negocio',
+      partidasVenta: 'negocio',
+      estatusPago: 'sistema',
+      estatusVenta: 'sistema'
     })
   })
 });
