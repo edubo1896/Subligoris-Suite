@@ -54,4 +54,3 @@ WHERE (table_schema='catalogo' AND table_name IN ('Productos','Insumos'))
    OR (table_schema='sistema' AND table_name IN ('Configuracion','TipoProducto','TipoMercancia','Temporada'))
 ORDER BY table_schema,table_name,ordinal_position;
 ```
-[Uploading README_OPERACIONAL_081.md…]()
