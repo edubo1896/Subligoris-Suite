@@ -1,0 +1,210 @@
+/* SubliGoris Suite v0.8.9 | Identidad visual oficial.
+   Archivo exclusivamente visual: no contiene configuración ni lógica.
+   Contraste: texto #55346B sobre fondos pastel; blanco solo sobre morado oscuro.
+ */
+:root {
+  --sg-primary: #D0A6EF;           /* Lavanda */
+  --sg-secondary: #EAA2E8;         /* Rosa pastel */
+  --sg-tertiary: #BACBF4;          /* Azul pastel */
+  --sg-contrast: #55346B;          /* Morado oscuro */
+  --sg-vanilla: #FCE8C1;           /* Amarillo vainilla */
+  --sg-mint: #CFF0E5;              /* Verde menta */
+  --sg-blush: #FEEDF8;             /* Blanco rosado */
+  --sg-white: #FEFEFE;             /* Blanco principal */
+  --sg-border: rgba(85,52,107,.19);
+  --sg-shadow: 0 9px 28px rgba(85,52,107,.085);
+  /* Variables heredadas de los estilos de componentes existentes */
+  --navy: var(--sg-contrast);
+  --accent: var(--sg-primary);
+  --accent-dark: var(--sg-contrast);
+  --paper: var(--sg-white);
+  --border: var(--sg-border);
+  --muted: #685575;
+  --shadow: var(--sg-shadow);
+  --red: #923F66;
+  color:var(--sg-contrast);
+  background:var(--sg-white);
+  color-scheme: light;
+}
+body{background:var(--sg-white);color:var(--sg-contrast)}
+a{color:var(--sg-contrast)}
+:where(input,select,textarea,button){accent-color:var(--sg-contrast)}
+:where(button,input,select,textarea):focus-visible,
+:where([tabindex]):focus-visible{outline:3px solid var(--sg-contrast);outline-offset:3px}
+::selection{background:var(--sg-tertiary);color:var(--sg-contrast)}
+
+/* Marca y navegación */
+.app-header{
+  background:linear-gradient(114deg,var(--sg-blush) 0%,var(--sg-primary) 55%,var(--sg-tertiary) 100%);
+  color:var(--sg-contrast);border-bottom:1px solid var(--sg-border);
+  position:relative;isolation:isolate;
+}
+.app-header::before{content:'';position:absolute;right:0;top:0;width:28%;height:100%;pointer-events:none;
+  background:radial-gradient(circle at 65% 15%,rgba(254,254,254,.65),transparent 60%);z-index:-1}
+.app-header .brand{color:var(--sg-contrast);gap:13px}
+.brand-logo{width:66px;height:66px;object-fit:contain;flex-shrink:0;border:2px solid rgba(254,254,254,.88);
+  border-radius:19px;background:var(--sg-white);box-shadow:0 6px 19px rgba(85,52,107,.16)}
+.brand-name{font-weight:850;font-size:14px;letter-spacing:.075em;line-height:1.4;color:var(--sg-contrast)}
+.brand-name small{font-size:11px;font-weight:650;letter-spacing:.04em;color:var(--sg-contrast)}
+.version{background:var(--sg-contrast);color:var(--sg-white);font-weight:750;margin-left:auto;border-radius:99px}
+.app-header .eyebrow,.hero .eyebrow{color:var(--sg-contrast);font-weight:850}
+.app-header p{color:var(--sg-contrast)}
+.app-header h1{color:var(--sg-contrast)}
+.auth-header-user{color:var(--sg-contrast)}
+.nav,.subnav{scrollbar-color:var(--sg-primary) transparent}
+.nav button,.subnav button{background:var(--sg-white);color:var(--sg-contrast);border:1px solid var(--sg-border);
+  box-shadow:0 2px 6px rgba(85,52,107,.035);transition:background .15s,border-color .15s,transform .15s}
+.nav button:hover,.subnav button:hover{background:var(--sg-blush);border-color:var(--sg-primary)}
+.nav button.active,.subnav button.active{background:var(--sg-contrast);color:var(--sg-white);border-color:var(--sg-contrast)}
+.nav button.active:hover,.subnav button.active:hover{background:var(--sg-contrast)}
+
+/* Tarjetas, encabezados y acciones */
+.panel,.stat,.tile,.modal{background:var(--sg-white);border-color:var(--sg-border);color:var(--sg-contrast);box-shadow:var(--sg-shadow)}
+.panel{border-radius:19px}
+.tile{transition:box-shadow .18s,border-color .18s,transform .18s}
+.tile:hover{border-color:var(--sg-primary);box-shadow:0 8px 25px rgba(85,52,107,.13);transform:translateY(-2px)}
+.tile-icon{color:var(--sg-contrast);display:inline-grid;place-items:center;width:45px;height:45px;
+  background:var(--sg-blush);border:1px solid var(--sg-border);border-radius:13px}
+.tile strong,.page-title,.panel-head h2,.panel-head h3,.section-head h2,.stat .value{color:var(--sg-contrast)}
+.subhead,.hint,.small,.foot,.stat .name,.tile small{color:var(--muted)}
+.eyebrow{color:var(--sg-contrast);font-weight:800}
+.hero{background:linear-gradient(120deg,var(--sg-primary),var(--sg-secondary) 58%,var(--sg-tertiary));
+  color:var(--sg-contrast);border:1px solid var(--sg-border);box-shadow:var(--sg-shadow)}
+.hero h2,.hero p{color:var(--sg-contrast)}
+.hero .btn.primary,.hero .btn.inverse{background:var(--sg-contrast);color:var(--sg-white);border-color:var(--sg-contrast)}
+.btn{background:var(--sg-white);border-color:var(--sg-border);color:var(--sg-contrast);transition:background .16s,box-shadow .16s,border-color .16s}
+.btn:not(:disabled):hover{background:var(--sg-blush);border-color:var(--sg-primary)}
+.btn.primary{background:var(--sg-primary);border-color:var(--sg-primary);color:var(--sg-contrast)}
+.btn.primary:not(:disabled):hover{background:var(--sg-secondary);border-color:var(--sg-secondary)}
+.btn.primary.inverse:not(:disabled):hover,.hero .btn.primary:not(:disabled):hover{background:var(--sg-contrast);color:var(--sg-white);box-shadow:0 5px 17px rgba(85,52,107,.22)}
+.btn.ghost,.btn.reset-filters{background:var(--sg-blush);border-color:var(--sg-primary);color:var(--sg-contrast)}
+.btn.ghost:not(:disabled):hover,.btn.reset-filters:not(:disabled):hover{background:var(--sg-tertiary);border-color:var(--sg-tertiary)}
+.btn.danger{background:var(--sg-white);border-color:var(--sg-secondary);color:var(--red)}
+.btn.danger-solid{background:var(--sg-contrast);border-color:var(--sg-contrast);color:var(--sg-white)}
+.btn.danger-solid:not(:disabled):hover{background:var(--red);color:var(--sg-white)}
+.btn:disabled{opacity:.55}
+
+/* Inputs y controles */
+.field label{color:var(--sg-contrast)}
+.field input,.field select,.field textarea,.bulkbar select{
+  background:var(--sg-white);color:var(--sg-contrast);border-color:var(--sg-border)}
+.field input:focus,.field select:focus,.field textarea:focus{
+  border-color:var(--sg-primary);box-shadow:0 0 0 3px rgba(208,166,239,.27)}
+.field select:disabled,.sale-line-card input[readonly],.sale-line-card select:disabled,#sale-initial-paid:disabled{
+  background:var(--sg-blush);color:#756083;border-color:var(--sg-border)}
+.tag-check,.bulkbar,.supply-management,.loyalty-reward-form,.cloud-login-form{
+  background:var(--sg-blush);border-color:var(--sg-border);color:var(--sg-contrast)}
+.tag-check.off{background:var(--sg-white);color:var(--muted)}
+.supply-group,.supply-sections>.supply-group{border-color:var(--sg-border)}
+.supply-group>h4,.subsection-title{color:var(--sg-contrast)}
+
+/* Tablas, indicadores y estados */
+.scroll{border-color:var(--sg-border)}
+.table th{background:var(--sg-blush);border-bottom-color:var(--sg-border);color:var(--sg-contrast)}
+.table td{border-bottom-color:var(--sg-border);color:var(--sg-contrast)}
+.table tbody tr:hover{background:rgba(234,162,232,.13)}
+.stat{background:var(--sg-white)}
+.stats .stat:nth-child(3n+2),.sales-kpis .stat:nth-child(4n+2){background:rgba(254,237,248,.5)}
+.sales-kpis .stat:nth-child(4n+3){background:rgba(186,203,244,.19)}
+.pill,.cloud-pill{background:var(--sg-mint);color:var(--sg-contrast)}
+.season-pill,.sale-status.courtesy,.sale-status.review{background:var(--sg-tertiary);color:var(--sg-contrast)}
+.pill.off,.season-pill.off,.sale-status.inactive{background:var(--sg-blush);color:var(--red)}
+.sale-status{background:var(--sg-blush);color:var(--sg-contrast)}
+.sale-status.paid{background:var(--sg-mint);color:var(--sg-contrast)}
+.sale-status.pending,.sale-status.partial{background:var(--sg-vanilla);color:var(--sg-contrast)}
+.status,.status.off,.gain,.pending{color:var(--sg-contrast)}
+.status.off{color:var(--red)}
+
+/* Cotizador, cálculos y desglose */
+.preview,.result,.quote-dynamic-result{background:linear-gradient(120deg,var(--sg-blush),rgba(186,203,244,.19));
+  border-color:var(--sg-primary);color:var(--sg-contrast)}
+.preview-grid small,.breakdown small{color:var(--muted)}
+.preview-grid strong,.breakdown strong,.result .amount,.quote-dynamic-result>#quote-result-label{color:var(--sg-contrast)}
+.quote-production-summary{border-color:var(--sg-primary);background:var(--sg-blush);color:var(--sg-contrast)}
+.extra-card,.sale-line-card,.sale-live-edit-part{background:var(--sg-white);border-color:var(--sg-border)}
+.extra-check,.extra-total,.sale-line-head h4,.sale-line-total strong{color:var(--sg-contrast)}
+#deliveryextras .extra-card{background:var(--sg-blush);border-color:var(--sg-border)}
+.delivery-chip{background:var(--sg-mint);border-color:var(--sg-border);color:var(--sg-contrast)}
+.offer{background:var(--sg-white);border-color:var(--sg-border)}
+.offer.featured{background:var(--sg-blush);border-color:var(--sg-primary);box-shadow:var(--sg-shadow)}
+.quote-offer:hover{border-color:var(--sg-primary)}
+.quote-offer.selected,.quote-offer.selected.featured{background:var(--sg-blush);border-color:var(--sg-contrast);
+  box-shadow:0 0 0 2px rgba(85,52,107,.12),var(--sg-shadow)}
+.offer-name,.offer>strong,.offer-profit{color:var(--sg-contrast)}
+.quote-selection-summary>div{background:var(--sg-blush);border-color:var(--sg-primary)}
+.quote-selection-summary small,.quote-selection-summary strong{color:var(--sg-contrast)}
+.breakdown-total,.quote-sales-highlight td{background:var(--sg-mint);color:var(--sg-contrast)}
+.quote-sales-row td{background:rgba(186,203,244,.21);border-color:var(--sg-border)}
+.quote-profit-row td{background:var(--sg-blush);color:var(--sg-contrast)}
+
+/* Ventas y pedidos */
+.sale-gift-option{background:var(--sg-blush);border-color:var(--sg-border)}
+.sale-gift-option:hover,.sale-gift-option.selected{background:var(--sg-mint);border-color:var(--sg-primary)}
+.sale-gift-option strong{color:var(--sg-contrast)}
+#nuevaventa .sales-preview .stat{background:var(--sg-blush);border-color:var(--sg-primary)}
+#nuevaventa .sales-preview .value{color:var(--sg-contrast)}
+.sale-line-total,.sale-detail-grid .info{border-color:var(--sg-border)}
+.sale-detail-grid .info{background:var(--sg-blush)}
+.client-suggestions{background:var(--sg-white);border-color:var(--sg-primary);box-shadow:var(--sg-shadow)}
+.client-suggestions button{background:var(--sg-white);color:var(--sg-contrast);border-color:var(--sg-border)}
+.client-suggestions button:hover,.client-suggestions button[aria-selected='true']{background:var(--sg-blush);color:var(--sg-contrast)}
+
+/* Configuración, avisos y ventana modal */
+.note{background:var(--sg-vanilla);border-color:rgba(85,52,107,.13);color:var(--sg-contrast)}
+.cloud-panel,.relational-panel{border-color:var(--sg-border)}
+.relational-panel{background:linear-gradient(145deg,var(--sg-white),var(--sg-blush))}
+.cloud-message,.loyalty-ready,.loyalty-preview{background:var(--sg-mint);border-color:var(--sg-border);color:var(--sg-contrast)}
+.cloud-error-details{background:var(--sg-blush);border-color:var(--sg-primary);color:var(--sg-contrast)}
+.cloud-error-details summary{color:var(--sg-contrast)}
+.help-icon,.product-note-icon{background:var(--sg-blush);border-color:var(--sg-primary);color:var(--sg-contrast)}
+.help-icon:hover,.product-note-icon:hover{background:var(--sg-primary)}
+.modal-overlay{background:rgba(85,52,107,.48)}
+.modal{background:var(--sg-white)}
+.icon-close{color:var(--sg-contrast)}
+.toast{background:var(--sg-contrast);color:var(--sg-white);box-shadow:0 12px 35px rgba(85,52,107,.29)}
+
+/* Acceso: logo original, presentación limpia y colores contrastados. */
+.auth-screen{background:
+  radial-gradient(circle at 14% 16%,rgba(252,232,193,.95) 0,transparent 33%),
+  radial-gradient(circle at 92% 16%,rgba(186,203,244,.9) 0,transparent 37%),
+  linear-gradient(138deg,var(--sg-blush),var(--sg-primary) 60%,var(--sg-secondary));}
+.auth-card{background:var(--sg-white);border:1px solid rgba(85,52,107,.11);
+  box-shadow:0 24px 72px rgba(85,52,107,.2);max-width:480px}
+.auth-brand-block{display:flex;flex-direction:column;align-items:center;gap:13px;margin-bottom:26px}
+.auth-logo{display:block;width:146px;height:146px;object-fit:contain;border-radius:25px;
+  box-shadow:0 7px 27px rgba(85,52,107,.14);border:2px solid var(--sg-primary);background:var(--sg-white)}
+.auth-brand{margin:0;color:var(--sg-contrast);font-size:13px;letter-spacing:.15em;text-align:center}
+.auth-brand span{color:var(--muted);font-weight:650}
+.auth-card h1{color:var(--sg-contrast);text-align:center}
+.auth-card>p:not(.cloud-message){color:var(--muted);text-align:center}
+.auth-screen .auth-form label{color:var(--sg-contrast)}
+.auth-screen .auth-form .btn.primary{background:var(--sg-contrast);border-color:var(--sg-contrast);color:var(--sg-white)}
+.auth-screen .auth-form .btn.primary:not(:disabled):hover{background:var(--sg-primary);color:var(--sg-contrast)}
+.auth-screen .cloud-message{background:var(--sg-mint);color:var(--sg-contrast);border-color:var(--sg-border)}
+
+/* Lealtad en mantenimiento; identidad preparada para su futura reapertura. */
+.loyalty-coming-soon{background:linear-gradient(130deg,var(--sg-white),var(--sg-blush));border-color:var(--sg-primary)}
+.loyalty-coming-icon{background:var(--sg-blush);border-color:var(--sg-primary);color:var(--sg-contrast)}
+.loyalty-coming-soon h2,.loyalty-coming-soon p{color:var(--sg-contrast)}
+.loyalty-main{background:linear-gradient(130deg,var(--sg-white),var(--sg-blush));border-color:var(--sg-border)}
+.loyalty-topline h3,.loyalty-topline .eyebrow,.loyalty-numbers strong{color:var(--sg-contrast)}
+.loyalty-badge{background:var(--sg-contrast);color:var(--sg-white)}
+.loyalty-stamp{background:var(--sg-white);color:var(--sg-contrast);border-color:var(--sg-primary)}
+.loyalty-stamp.filled{background:var(--sg-contrast);border-color:var(--sg-contrast);color:var(--sg-white)}
+.loyalty-progress{background:var(--sg-blush)}
+.loyalty-progress>div{background:linear-gradient(90deg,var(--sg-primary),var(--sg-secondary))}
+.loyalty-numbers>div,.loyalty-reward-item{background:var(--sg-white);border-color:var(--sg-border)}
+.loyalty-gift-art,.loyalty-reward-icon{background:var(--sg-blush);border-color:var(--sg-primary);color:var(--sg-contrast)}
+.loyalty-reward-text strong,.loyalty-reward-form h4{color:var(--sg-contrast)}
+
+@media(max-width:590px){
+  .nav{background:var(--sg-white);border-bottom:1px solid var(--sg-border)}
+  .app-header{padding-bottom:20px}
+  .brand-logo{width:50px;height:50px;border-radius:13px}
+  .brand-name{font-size:12px}.brand-name small{display:none}
+  .version{padding:6px 8px}
+  .auth-screen{padding:16px}
+  .auth-logo{width:118px;height:118px}
+  .auth-card{border-radius:19px}
+}
+@media(prefers-reduced-motion:reduce){.tile,.nav button,.subnav button,.btn{transition:none}}
