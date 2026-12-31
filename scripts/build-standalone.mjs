@@ -53,14 +53,18 @@ for(const file of ordered){
   parts.push(`// ==== ${file} ====\n${source}`);
 }
 const styles=await load('assets/styles.css');
+const theme=await load('assets/theme-subligoris.css');
+const logoDataUri='data:image/webp;base64,'+(await readFile(path.join(root,'assets/subli-logo.webp'))).toString('base64');
 const page=await load('index.html');
 const externalConfig=await load('config.js');
 const script=(externalConfig+'\n\n'+parts.join('\n\n')).replace(/<\/script/gi,'<\\/script');
 const combined=page
   .replace('<link rel="stylesheet" href="assets/styles.css">',`<style>\n${styles}\n</style>`)
+  .replace('<link rel="stylesheet" href="assets/theme-subligoris.css">',`<style>\n${theme}\n</style>`)
+  .replaceAll('assets/subli-logo.webp',logoDataUri)
   .replace('<script src="config.js"></script>','')
   .replace('<script type="module" src="src/main.js"></script>',`<script>\n${script}\n</script>`);
 if(combined.includes('src/main.js')||combined.includes('href="assets/styles.css"'))throw new Error('Faltan recursos por incrustar');
-const output=path.resolve(root,'..','SubliGoris_Suite_v0_8_8_PUBLICA.html');
+const output=path.resolve(root,'..','SubliGoris_Suite_v0_8_9_PUBLICA.html');
 await writeFile(output,combined,'utf8');
 console.log(`HTML único generado: ${output} (${Buffer.byteLength(combined)} bytes)`);
