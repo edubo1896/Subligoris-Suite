@@ -2,15 +2,17 @@
 <html lang="es-MX">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101c29">
+  <meta name="theme-color" content="#D0A6EF">
   <meta name="description" content="SubliGoris Suite: catálogo, cotizador 3D y registro de ventas y pedidos.">
   <title>SubliGoris Suite · Ventas y 3D</title>
+  <link rel="icon" href="assets/subli-logo.webp" type="image/webp">
   <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/theme-subligoris.css">
 </head>
 <body data-auth="locked">
 <div id="auth-screen" class="auth-screen" role="region" aria-label="Acceso a SubliGoris">
  <div class="auth-card">
-  <div class="auth-brand">◈ SUBLIGORIS</div>
+  <div class="auth-brand-block"><img class="auth-logo" src="assets/subli-logo.webp" alt="Logo de SubliGoris: planeta pastel con anillos y estrellas" width="146" height="146"><div class="auth-brand">SUBLIGORIS <span>· SUITE</span></div></div>
   <h1>Iniciar sesión</h1>
   <p>Accede a tus catálogos de SubliGoris mediante Supabase.</p>
   <form id="auth-form" class="auth-form">
@@ -25,7 +27,7 @@
 </div>
 <header class="app-header">
   <div class="wrap">
-    <div class="brand"><span class="badge-icon" aria-hidden="true">◈</span><span>SUBLIGORIS&nbsp; / &nbsp;HERRAMIENTAS</span><span class="version">Suite · v0.8.8</span></div>
+    <div class="brand"><img class="brand-logo" src="assets/subli-logo.webp" alt="Logo de SubliGoris" width="66" height="66"><span class="brand-name">SUBLIGORIS <small> / HERRAMIENTAS</small></span><span class="version">Suite · v0.8.9</span></div>
     <div class="eyebrow">Administración comercial <span class="auth-header-user"><span id="auth-user"></span> <button type="button" id="auth-logout" class="btn small">Cerrar sesión</button></span></div>
     <h1>SubliGoris Suite</h1><p>Catálogo, cotizaciones, ventas y lealtad en una misma plataforma.</p>
   </div>
@@ -324,7 +326,7 @@
 </div>
 <div id="suite-tooltip" class="floating-tooltip" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<footer class="foot">SubliGoris Suite · v0.8.8 · Catálogos PostgreSQL · Ventas y Lealtad locales</footer>
+<footer class="foot">SubliGoris Suite · v0.8.9 · Catálogos PostgreSQL · Ventas y Lealtad locales</footer>
 </main>
 <script src="config.js"></script>
 <script type="module" src="src/main.js"></script>
